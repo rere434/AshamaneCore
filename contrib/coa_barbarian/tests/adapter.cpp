@@ -105,10 +105,14 @@ static void run(bool schema)
     { auto was=*x; *x=0; neg(); *x=was; }
     p.selected=nullptr; neg(); p.selected=&distractor; neg(); p.selected=&e;
     e.hp=35000; neg(); e.hp=50000; neg(); e.hp=30000;
+    p.normalizedMain=0; neg(); p.normalizedMain=1000;
+    p.mainHandPct=-1.0f; neg(); p.mainHandPct=1.0f;
+    VERIFY(p.normalizedRolls==2); p.normalizedRolls=0;
     p.cooldown.end=wallTime+1500; call(p,"decapitate"); VERIFY(current(p)==baseline);
     elapse(1500);
     call(p,"decapitate");
-    VERIFY(current(p).energy==28 && p.damageCalls==1 && e.hp==28730 && p.raw==1270);
+    VERIFY(current(p).energy==28 && p.damageCalls==1 && e.hp==26856 && p.raw==3144);
+    VERIFY(p.normalizedRolls==1);
     call(p,"strike"); call(p,"decapitate");
     VERIFY(p.damageCalls==1 && current(p).energy==28);
     hooks->OnLogout(&p); VERIFY(!p.Variables.Exist(StateKey));
@@ -137,7 +141,11 @@ static void run(bool schema)
     relog.otherKill=false; e.alive=true; e.hp=1; call(relog,"decapitate");
     VERIFY(!e.alive && current(relog).energy==100);
     e.alive=true; e.hp=30000;
-    elapse(1500); call(relog,"talent relentless");
+    elapse(1500); relog.mainHandPct=0.5f;
+    call(relog,"decapitate");
+    VERIFY(relog.raw==2969 && current(relog).energy==28 && e.hp==27031);
+    relog.mainHandPct=1.f; elapse(10000);
+    call(relog,"talent relentless");
     relog.critical=true; call(relog,"strike"); VERIFY(current(relog).energy==75);
     elapse(10000);
     auto priorHp=e.hp; auto priorCalls=relog.damageCalls;

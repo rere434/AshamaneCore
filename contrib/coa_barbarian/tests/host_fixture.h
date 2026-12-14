@@ -206,6 +206,7 @@ struct Creature : Unit
 Creature* Unit::ToCreature() { return static_cast<Creature*>(this); }
 
 enum { UNIT_STATE_IN_FLIGHT=64, MELEE_HIT_NORMAL=1, SPELL_DIRECT_DAMAGE=2 };
+enum { UNIT_MOD_DAMAGE_MAINHAND=3, TOTAL_PCT=4 };
 struct CleanDamage
 {
     CleanDamage(uint32,uint32,uint32 attack,uint32 outcome)
@@ -268,7 +269,19 @@ struct Player : Unit
     SpellMissInfo SpellHitResult(Creature*,SpellInfo const*,bool) { return result; }
     float GetUnitCriticalChance(uint32,Creature*) { return critical?100.f:0.f; }
     float GetTotalAttackPowerValue(uint32) { return 379.f; }
-    uint32 CalculateDamage(uint32,bool,bool) { return 1000; }
+    uint32 normalizedMain=1000, normalizedRolls=0;
+    float mainHandPct=1.f;
+    uint32 CalculateDamage(uint32 attack,bool normalized,bool addTotalPct)
+    {
+        VERIFY(attack==BASE_ATTACK && normalized && addTotalPct);
+        ++normalizedRolls;
+        return normalizedMain;
+    }
+    float GetModifierValue(uint32 mod,uint32 kind) const
+    {
+        VERIFY(mod==UNIT_MOD_DAMAGE_MAINHAND && kind==TOTAL_PCT);
+        return mainHandPct;
+    }
     void RemoveAurasWithInterruptFlags(uint32) { ++interrupts; }
     void SendSpellMiss(Creature*,uint32,SpellMissInfo) { ++missed; }
     void CalculateSpellDamageTaken(SpellNonMeleeDamage* d,int32 value,SpellInfo const*,uint32,bool crit)

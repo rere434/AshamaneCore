@@ -199,7 +199,7 @@ inline u32 Additional(u32 remaining) { return std::min(55u, remaining / 2); }
 struct Outcome
 {
     bool landed = false, crit = false, playerControlled = false;
-    // Host supplies the decapitation base. Strike uses level-60 table/AP/speed.
+    // Complete skill base, before the per-energy PvE bonus and final hit handling.
     u32 base = 0;
 };
 
@@ -215,6 +215,19 @@ inline u32 StrikeBase(float power, u32 weaponMs)
 {
     if (!(power >= 0) || power > 10000000.f || !weaponMs || weaponMs > 60000) return 0;
     return static_cast<u32>((291.0 + 0.4 * power) * weaponMs / 2700.0);
+}
+
+// The selected level-60 rank is 573228, not the earlier rank 804414.
+// Legion supplies a normalized physical main-hand roll, including its own
+// percentage modifier. Only the flat part still needs that modifier.
+// Reject invalid/out-of-domain host values before converting to signed damage.
+inline u32 DecapitateBase(u32 normalizedMain, float mainHandPct)
+{
+    if (!normalizedMain || !(mainHandPct >= 0.0f)) return 0;
+    float const flat = 276.0f * mainHandPct;
+    if (!(flat < 2147483648.0f)) return 0;
+    u64 const base = u64(normalizedMain) * 220 / 100 + static_cast<u32>(flat);
+    return base <= 2147483647 ? static_cast<u32>(base) : 0;
 }
 
 // One resolution per command. Re-entry is denied by locked even if a caller tries a second hit.

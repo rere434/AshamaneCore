@@ -66,6 +66,26 @@ int main()
     auto result = Resolve(killer,cut,hit);
     REQUIRE(ConfirmKill(killer,result,true) && killer.profile.energy == 100);
     REQUIRE(!ConfirmKill(killer,result,true));
+    // Outcome.base above is a completed skill base. Here start with raw host rolls.
+    static_assert(Decapitate == 573228, "Re-check rank before changing its formula");
+    REQUIRE(DecapitateBase(1000,1.f) == 2476);
+    REQUIRE(DecapitateBase(1000,0.5f) == 2338);
+    REQUIRE(DecapitateBase(1000,1.25f) == 2545);
+    REQUIRE(DecapitateBase(1,1.f) == 278);
+    REQUIRE(DecapitateBase(0,1.f) == 0 && DecapitateBase(1,-1.f) == 0);
+    REQUIRE(DecapitateBase(1000,std::numeric_limits<float>::quiet_NaN()) == 0);
+    REQUIRE(DecapitateBase(1000,std::numeric_limits<float>::infinity()) == 0);
+    REQUIRE(DecapitateBase(0xffffffffu,1.f) == 0);
+    for (u32 roll : {1u,3u,9u,137u,1000u,1031u,85097u})
+        for (u32 energy=45; energy<=Cap; ++energy)
+        {
+            auto f=build(Brutality,0,energy);
+            auto x=Resolve(f,cut,{true,false,false,DecapitateBase(roll,1.f)});
+            auto extra=(energy-45)/2;
+            REQUIRE(x.raw == (roll*11/5+276)*(100+extra)/100);
+            REQUIRE(x.spent == 45 + extra && f.profile.energy == energy - x.spent);
+            REQUIRE(!x.pendingRelentless && !x.refundOnKill);
+        }
     Request common{Strike,10000,80,100,true,true,false};
     auto fighter = build(Brutality,Relentless,50);
     auto critical = Resolve(fighter,common,{true,true,false,500});

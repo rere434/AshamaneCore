@@ -333,7 +333,8 @@ bool Use(ChatHandler* h, Player* p, bb::Session& s, bb::u32 action)
         hit.playerControlled = enemy->IsControlledByPlayer();
         hit.base = action == bb::Strike ?
             bb::StrikeBase(p->GetTotalAttackPowerValue(BASE_ATTACK),weapon->GetTemplate()->GetDelay()) :
-            p->CalculateDamage(BASE_ATTACK,false,true);
+            bb::DecapitateBase(p->CalculateDamage(BASE_ATTACK,true,true),
+                               p->GetModifierValue(UNIT_MOD_DAMAGE_MAINHAND,TOTAL_PCT));
         if (!hit.base) return Tell(h,zh ? "武器伤害数据缺失，未扣能量。" : "COA: missing weapon damage. Nothing spent.");
     }
     auto outcome = bb::Resolve(s,request,hit);
