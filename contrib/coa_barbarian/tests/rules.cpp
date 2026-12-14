@@ -68,7 +68,25 @@ int main()
     REQUIRE(!ConfirmKill(killer,result,true));
     Request common{Strike,10000,80,100,true,true,false};
     auto fighter = build(Brutality,Relentless,50);
-    REQUIRE(Resolve(fighter,common,{true,true,false,500}).raw == 500 && fighter.profile.energy == 25);
+    auto critical = Resolve(fighter,common,{true,true,false,500});
+    REQUIRE(critical.raw == 500 && fighter.profile.energy == 15 && critical.pendingRelentless);
+    REQUIRE(ConfirmRelentless(fighter,critical,1) && fighter.profile.energy == 25);
+    REQUIRE(!ConfirmRelentless(fighter,critical,500) && fighter.profile.energy == 25);
+    auto absorbed = build(Brutality,Relentless,50);
+    auto blocked = Resolve(absorbed,common,{true,true,false,500});
+    REQUIRE(!ConfirmRelentless(absorbed,blocked,0) && absorbed.profile.energy == 15);
+    REQUIRE(!ConfirmRelentless(absorbed,blocked,1) && absorbed.profile.energy == 15);
+    for (u32 energy=35; energy<=Cap; ++energy)
+        for (bool crit : {false,true}) for (bool landed : {false,true}) for (u32 dealt : {0u,1u,500u})
+        {
+            auto f = build(Brutality,Relentless,energy);
+            auto r = Resolve(f,common,{landed,crit,false,500});
+            bool qualifies = landed && crit && dealt != 0;
+            REQUIRE(f.profile.energy == energy - 35);
+            REQUIRE(ConfirmRelentless(f,r,dealt) == qualifies);
+            REQUIRE(f.profile.energy == energy - 35 + (qualifies ? 10 : 0));
+            REQUIRE(!ConfirmRelentless(f,r,dealt));
+        }
     auto noncrit = build(Brutality,Relentless,50);
     REQUIRE(Resolve(noncrit,common,hit).spent == 35 && noncrit.profile.energy == 15);
     REQUIRE(StrikeBase(379.f,3600) == 590 && StrikeBase(379.f,2200) == 360);

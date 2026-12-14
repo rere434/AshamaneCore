@@ -247,7 +247,7 @@ bool Help(ChatHandler* h)
 {
     if (!Chinese(h->GetSession())) return Tell(h,Instructions);
     h->SendSysMessage("60 级起用战士载体。脱战加入：.coa join brutality（残暴）或 .coa join ancestry（先祖）。");
-    h->SendSysMessage("残暴：.coa talent beheader（斩杀致死回满能量）或 .coa talent relentless（祖先打击暴击回 10）。");
+    h->SendSysMessage("残暴：.coa talent beheader（斩杀致死回满能量）或 .coa talent relentless（祖先打击暴击且造成伤害回 10）。");
     h->SendSysMessage("先祖：.coa talent fill（2 秒一杯）。满杯用 .coa horn，羊角狂怒冷却由 120 秒减到 60 秒。");
     h->SendSysMessage("先对怪物普攻，再用 .coa strike；残暴可在怪物生命低于 35% 时用 .coa decapitate。");
     return Tell(h,"查资源 .coa status，查数据 .coa check，退天赋 .coa talent clear，停用 .coa leave。");
@@ -292,6 +292,18 @@ char const* Explain(bb::Denied code, bool zh)
         case bb::Denied::Cooldown: return "COA: Ramhorn Rage is cooling down.";
         default: return "COA: no active combat profile.";
     }
+}
+
+// Legion's DealSpellDamage discards DealDamage's return value. For a pending
+// Relentless strike only, use the same terminal path once, retaining the result
+// after mitigation and creature/script damage hooks. The 1464 template has
+// already passed TemplateReady; SelectedEnemy permits only hostile creatures.
+uint32 DealForRelentless(Player* p, Creature* enemy, SpellInfo const* slam, SpellNonMeleeDamage const& hit)
+{
+    if (!enemy->IsAlive() || enemy->HasUnitState(UNIT_STATE_IN_FLIGHT) || enemy->IsEvadingAttacks())
+        return 0;
+    CleanDamage clean(hit.cleanDamage,hit.absorb,BASE_ATTACK,MELEE_HIT_NORMAL);
+    return p->DealDamage(enemy,hit.damage,&clean,SPELL_DIRECT_DAMAGE,SPELL_SCHOOL_MASK_NORMAL,slam,true);
 }
 
 bool Use(ChatHandler* h, Player* p, bb::Session& s, bb::u32 action)
@@ -355,10 +367,16 @@ bool Use(ChatHandler* h, Player* p, bb::Session& s, bb::u32 action)
             p->DealDamageMods(enemy,damage.damage,&damage.absorb);
             p->SendSpellNonMeleeDamageLog(&damage);
             KillFrame frame{p,enemy,false};
+            uint32 dealt = 0;
             {
                 StrikeScope guard(frame);
-                p->DealSpellDamage(&damage,true);
+                if (outcome.pendingRelentless)
+                    dealt = DealForRelentless(p,enemy,slam,damage);
+                else
+                    p->DealSpellDamage(&damage,true);
             }
+            if (bb::ConfirmRelentless(s,outcome,dealt) && !Save(p,s))
+                return Tell(h,zh ? "无情返能尚未确认，请重新登录核对。" : "COA: Relentless refund unconfirmed; re-login to verify.");
             if (bb::ConfirmKill(s,outcome,frame.killed && damage.damage != 0))
             {
                 if (!Save(p,s)) return Tell(h,zh ? "无法确认能量返还，请重新登录核对。" : "COA: refund unconfirmed; re-login to verify.");

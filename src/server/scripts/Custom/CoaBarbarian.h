@@ -208,6 +208,7 @@ struct Result
     Denied code = Denied::Unsupported;
     u32 spent = 0, bonus = 0, consumed = 0, cooldown = 0, gcd = 0, raw = 0;
     bool refundOnKill = false;
+    bool pendingRelentless = false;
 };
 
 inline u32 StrikeBase(float power, u32 weaponMs)
@@ -244,11 +245,20 @@ inline Result Resolve(Session& s, Request const& r, Outcome const& hit)
         out.spent += out.bonus;
         out.refundOnKill = p.furyTalent == Beheader;
     }
-    else if (hit.crit && p.spec == Brutality && p.furyTalent == Relentless)
-        Gain(p, 10);
+    else if (r.id == Strike && hit.crit && p.spec == Brutality && p.furyTalent == Relentless)
+        out.pendingRelentless = true;
     u32 percent = 100 + (hit.playerControlled ? 0 : out.bonus);
     out.raw = static_cast<u32>(std::min<u64>(2147483647, u64(hit.base) * percent / 100));
     return out;
+}
+
+// A critical roll is only a candidate. A fully absorbed or vetoed strike grants nothing.
+inline bool ConfirmRelentless(Session& s, Result& one, u32 dealt)
+{
+    bool const refund = one.pendingRelentless && dealt != 0;
+    one.pendingRelentless = false;
+    if (refund) Gain(s.profile, 10);
+    return refund;
 }
 
 inline bool ConfirmKill(Session& s, Result& one, bool actualKill)

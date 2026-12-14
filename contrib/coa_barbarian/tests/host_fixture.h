@@ -198,15 +198,22 @@ struct Creature : Unit
     uint64 hp=30000,cap=100000;
     bool evading=false;
     Creature() { creature=true; }
+    bool HasUnitState(uint32) const { return flight; }
     bool IsEvadingAttacks() { return evading; }
     uint64 GetHealth() { return hp; }
     uint64 GetMaxHealth() { return cap; }
 };
 Creature* Unit::ToCreature() { return static_cast<Creature*>(this); }
 
+enum { UNIT_STATE_IN_FLIGHT=64, MELEE_HIT_NORMAL=1, SPELL_DIRECT_DAMAGE=2 };
+struct CleanDamage
+{
+    CleanDamage(uint32,uint32,uint32 attack,uint32 outcome)
+    { VERIFY(attack==BASE_ATTACK && outcome==MELEE_HIT_NORMAL); }
+};
 struct SpellNonMeleeDamage
 {
-    Creature* enemy; uint32 damage=0,absorb=0;
+    Creature* enemy; uint32 damage=0,absorb=0,cleanDamage=0;
     SpellNonMeleeDamage(Player*,Creature* target,uint32 id,uint32,uint32 school) : enemy(target)
     { VERIFY(id==1464 && school==1); }
 };
@@ -230,6 +237,7 @@ struct Player : Unit
     bool combat=false,arena=false,bg=false,charm=false,vehicle=false,mount=false,stun=false;
     bool pacified=false,casting=false,blocked=false,armed=true,lawful=true,visible=true,los=true;
     bool melee=true,face=true,canUse=true,critical=false,otherKill=false;
+    bool lateVeto=false,failCredit=false;
     uint32 interrupts=0,missed=0,damageCalls=0,logs=0,mitigated=0,raw=0;
     SpellMissInfo result=SPELL_MISS_NONE;
     explicit Player(uint64 id) : guid{id} { session.actor=this; }
@@ -270,6 +278,21 @@ struct Player : Unit
     }
     void DealDamageMods(Creature*,uint32&,uint32*) {}
     void SendSpellNonMeleeDamageLog(SpellNonMeleeDamage*) { ++logs; }
+    uint32 DealDamage(Creature* e,uint32 amount,CleanDamage const* clean,uint32 kind,uint32 school,SpellInfo const* spell,bool durability)
+    {
+        VERIFY(clean && kind==SPELL_DIRECT_DAMAGE && school==SPELL_SCHOOL_MASK_NORMAL);
+        VERIFY(spell==&spellStore.slam && durability);
+        ++damageCalls;
+        uint32 finalAmount=lateVeto ? 0u : amount;
+        e->hp-=std::min<uint64>(e->hp,finalAmount);
+        if (!e->hp)
+        {
+            e->alive=false;
+            if (!otherKill) hooks->OnCreatureKill(this,e);
+        }
+        if (failCredit) CharacterDatabase.failUpdate=true;
+        return finalAmount;
+    }
     void DealSpellDamage(SpellNonMeleeDamage* d,bool)
     {
         ++damageCalls;
