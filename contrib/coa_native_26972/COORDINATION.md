@@ -48,7 +48,7 @@
 {
   "contract": "N1.0",
   "build": "7.3.5.26972",
-  "read_head": "62b62457eb984cb4a0ec0d28cce2c14d54ddd709",
+  "read_head": "6f3b6ece2337485bbc29ac4fd3444e1b5cc0f42e",
   "supported_channel": "BLOCKED",
   "channel_basis": "CASC-only install; no loose DBFilesClient directory and no patch archive found. No supported/reversible 26972 client route evidenced for adding native class/spell data before character creation. Server hotfix alone is not treated as client UI support proof.",
   "ids": {
@@ -70,7 +70,11 @@
   "relogin": "UNKNOWN",
   "existing_classes": "OCCUPIED_1_12; class_13_EMPTY",
   "first_blocker": "C0_BLOCKED_NO_SUPPORTED_REVERSIBLE_CLIENT_LOAD_CHANNEL",
-  "summary": "C0 read-only checks only. Active build confirmed 7.3.5.26972. Shipped client DB2 ranges show classes 1-12 occupied and class 13 empty; specialization 9013, skill line 14913 and spell 269713 are above shipped DB2 max IDs and therefore empty as shipped data, not proven loadable as new records. PowerType/Energy 3 occupied. Race 7 occupied by existing Gnome; create-list visual not tested. No client files changed and no runtime UI/spell tests run."
+  "summary": "C0-PREP only. Local logical manifest and non-interactive validator completed in an isolated workspace; fixed IDs, scope policy, candidate build metadata and no-overwrite behaviour checked. No client copy, EXE, plugin, map/data extraction, server package or connection changed. No supported/reversible 26972 client loading method for native class/spell data before character creation was evidenced, so install was not performed and C0 remains blocked.",
+  "prep_manifest": "PASS",
+  "prep_validator": "PASS",
+  "copy_load": "BLOCKED",
+  "prep_blocker": "C0_PREP_NO_SUPPORTED_REVERSIBLE_CLIENT_LOAD_CHANNEL"
 }```
 <!-- CLIENT:END -->
 
