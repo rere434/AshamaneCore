@@ -2,6 +2,8 @@ name: GCC
 
 on:
   push:
+    branches-ignore:
+      - 'build/coa-native-26972-a1b-win64'
   pull_request:
 
 jobs:

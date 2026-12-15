@@ -1,17 +1,35 @@
-name: Windows x64
+name: A1b Windows x64 worldserver
 
 on:
   push:
-  pull_request:
+    branches:
+      - 'build/coa-native-26972-a1b-win64'
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
+    timeout-minutes: 150
     env:
       CMAKE_BUILD_TYPE: RelWithDebInfo
       OPENSSL_ROOT_DIR: C:/libs/openssl
     steps:
     - uses: actions/checkout@v7
+      with:
+        fetch-depth: 2
+        persist-credentials: false
+
+    - name: Verify exact A1b source parent
+      run: |
+        $sourceCommit = git rev-parse 'HEAD^'
+        if ($LASTEXITCODE -ne 0) { throw 'missing source parent' }
+        $sourceTree = git show -s --format=%T 'HEAD^'
+        if ($LASTEXITCODE -ne 0 -or $sourceTree -ne 'd6ab050b2599b521807177774aff0a8e3313d965') { throw 'fixed A1b source tree mismatch' }
+        $diff = @(git diff --name-only 'HEAD^' HEAD)
+        if ($LASTEXITCODE -ne 0 -or $diff.Count -ne 2 -or $diff -notcontains '.github/workflows/gcc_build.yml' -or $diff -notcontains '.github/workflows/win-x64-build.yml') { throw 'unexpected build-branch changes' }
+        "A1B_SOURCE_COMMIT=$sourceCommit" >> $env:GITHUB_ENV
 
     - name: Set reusable strings
       id: strings
@@ -69,16 +87,23 @@ jobs:
       with:
         arch: x64
 
+    - name: Confirm installed Visual Studio 2022
+      run: |
+        $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+        $vs = & $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion
+        if ($LASTEXITCODE -ne 0 -or $vs -notmatch '^17\.') { throw 'VS2022 x64 C++ toolchain not found' }
+        Write-Output "VS2022 $vs"
+
     - name: Configure CMake
       env:
         BOOST_ROOT: ${{ steps.install-boost.outputs.BOOST_ROOT }}
       run: >
         cmake -GNinja -S ${{ github.workspace }} -B ${{ steps.strings.outputs.build-output-dir }}
-        -DTOOLS=ON
+        -DTOOLS=OFF -DSCRIPTS=static -DWITH_DYNAMIC_LINKING=OFF
 
     - name: Build
       run: |
-        cmake --build ${{ steps.strings.outputs.build-output-dir }}
+        cmake --build ${{ steps.strings.outputs.build-output-dir }} --target worldserver
 
     - name: Copy Dependencies
       run: |
@@ -92,13 +117,19 @@ jobs:
     - name: Check binaries
       run: |
         cd ${{ steps.strings.outputs.build-output-dir }}/bin/
-        ./bnetserver --version
         ./worldserver --version
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $hash = (Get-FileHash -Algorithm SHA256 ./worldserver.exe).Hash.ToLowerInvariant()
+        @('project=A1b-native-preview', 'source_tree=d6ab050b2599b521807177774aff0a8e3313d965', "source_commit=$env:A1B_SOURCE_COMMIT", "worldserver_sha256=$hash", "workflow_commit=$env:GITHUB_SHA") | Set-Content -Encoding ASCII A1b-BUILD.txt
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v4
       with:
-        path: ${{ steps.strings.outputs.build-output-dir }}/bin/
-        name: AshamaneCoreMainWin64VS2022
+        path: |
+          ${{ steps.strings.outputs.build-output-dir }}/bin/worldserver.exe
+          ${{ steps.strings.outputs.build-output-dir }}/bin/*.dll
+          ${{ steps.strings.outputs.build-output-dir }}/bin/A1b-BUILD.txt
+        if-no-files-found: error
+        name: COA-A1b-WorldServer-Win64
         # Set a custom retention for artifacts
         #retention-days: 7
