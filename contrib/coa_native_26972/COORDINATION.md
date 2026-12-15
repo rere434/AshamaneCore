@@ -48,7 +48,7 @@
 {
   "contract": "N1.0",
   "build": "7.3.5.26972",
-  "read_head": "1809be34f4d10d9b30086df9f69caa61939d54bf",
+  "read_head": "7215b58bb24fd2fe050c99be427ad4adf784b906",
   "supported_channel": "BLOCKED",
   "channel_basis": "CASC-only install; no loose DBFilesClient directory and no patch archive found. No supported/reversible 26972 client route evidenced for adding native class/spell data before character creation. Server hotfix alone is not treated as client UI support proof.",
   "ids": {
@@ -70,7 +70,7 @@
   "relogin": "UNKNOWN",
   "existing_classes": "OCCUPIED_1_12; class_13_EMPTY",
   "first_blocker": "C0_BLOCKED_NO_SUPPORTED_REVERSIBLE_CLIENT_LOAD_CHANNEL",
-  "summary": "A1a was staged on a disposable hotfix clone in the isolated S1 environment; clean A0 state was left unchanged and class 13 creation remained disabled. An unmodified 26972 enUS client connected to the isolated worldserver, but available logs contain no per-key hotfix evidence. Announcement, request and response are therefore UNKNOWN, not PASS. C0 native class loading remains BLOCKED.",
+  "summary": "A1a live observation is UNVERIFIED_NOT_FAILED: the unmodified 26972 enUS client connected to the isolated S1 server, but available logs could not confirm the class-13 hotfix key was announced, requested or returned. A1a was then restored on the disposable hotfix clone with REMOVED_EXACT_PAIR and 0/1 recheck; the isolated server was switched back to the clean A0 hotfix state, which loaded 190 records with class 13 creation still disabled. No existing server, client file or gameplay state changed. C0 native class loading remains BLOCKED.",
   "prep_manifest": "PASS",
   "prep_validator": "PASS",
   "copy_load": "BLOCKED",
@@ -93,7 +93,10 @@
   "a1a_client_connected": "PASS",
   "a1a_announce": "UNKNOWN",
   "a1a_request": "UNKNOWN",
-  "a1a_response": "UNKNOWN"
+  "a1a_response": "UNKNOWN",
+  "a1a_result": "UNVERIFIED_NOT_FAILED",
+  "a1a_restore": "PASS",
+  "a1a_state": "CLEAN_A0_RESTORED"
 }
 ```
 <!-- CLIENT:END -->
