@@ -88,8 +88,11 @@ inline bool Decode(Bytes const& b, Rows& result)
     U32 count = Read32(b,4), size = Read32(b,12), strings = Read32(b,16);
     U32 low = Read32(b,28), high = Read32(b,32), copies = Read32(b,40);
     U32 packed = Read32(b,52), ids = Read32(b,64), common = Read32(b,72), pallet = Read32(b,76);
+    // The WDC1 word at +36 is a locale bit mask, not a single locale.
+    // This exact CharBaseInfo layout has only two numeric fields and never loads strings.
+    // The data-root and localized ChrClasses gates are independent and unchanged.
     if (!count || count > 2048 || size == 0 || size > 32 || strings > 4096 ||
-        low > high || high >= MaxProbeId || Read32(b,36) > 1 || copies > 8192 || copies % 8 ||
+        low > high || high >= MaxProbeId || copies > 8192 || copies % 8 ||
         Read32(b,8) != Columns || Read32(b,48) != Columns || (Read16(b,44) & 1u) ||
         packed > size || Read32(b,56) || Read32(b,60) || ids != 4*count ||
         Read32(b,68) != Metadata || common > MaxInput || pallet > MaxInput || Read32(b,80))
