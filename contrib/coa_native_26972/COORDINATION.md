@@ -9,9 +9,9 @@
 - 仅发布本协议列明的版本、公开代码 SHA、候选数字、阶段状态、非敏感阻塞代号与简短结论。禁止原始客户端数据、私有资料、补丁/二进制、日志、截图、文件系统路径、设备或身份信息、账号及密钥。
 - PASS 只给已实证的那一项；FAIL 表示已执行而不符合；UNKNOWN 未核；BLOCKED 缺前提；NO_GO 为可证不可继续。ID 状态 EMPTY / OCCUPIED / UNKNOWN 仅在合法可核且覆盖本 build 的情况下判定；未知不视作空闲。保留旧服、旧档和原安装不变。
 
-## CONTRACT · N1.0 / CANDIDATE
+## CONTRACT · N1.0 / TEST IDS LOCKED
 
-| 项目 | 提议，仅供双方核冲突 |
+| 项目 | 固定试验编号；发现冲突即停报，不可自行换号 |
 |---|---|
 | 原生职业 | 13 / BARBARIAN / 野蛮人；12 始终是恶魔猎手。不是战士换名。 |
 | 测试种族 | 7 / 侏儒，现有种族；先核实际可选列表，不替换任何现有组合 |
@@ -20,9 +20,26 @@
 | 原生资源 | 现有 Energy (3)，目标上限 100；一次合法祖先打击 35，基础公共冷却 1500 ms。仅核一个主动技能，无天赋。 |
 | 范围 | 26972 原生建角与选角，原生技能书、拖栏、手动施放、独立日志、真实扣能与重登。无新地图、无插件替代、无 GM 改职业、无第二个原生资源枚举。 |
 
-**C0 先决条件：** 仅核实合法、明确受支持、在独立测试副本上加载的原生职业/法术数据和界面加载路径、各 ID 是否冲突、原生职业标签及按钮可用性。早期 26124 界面对当次职业列表 12 项的检查不是 26972 实证，也不是对 ID 13 的直接判断。服务端可发送记录不等于客户端会接收新职业。无可信途径即报 BLOCKED 或证据确凿的 NO_GO；不得规避签名、认证、完整性、系统安全或版本校验，不得操作未知来源组件。
+**C0 先决条件：** 核实合法、明确受支持、在独立测试副本上加载的原生职业/法术数据和界面加载路径、各 ID 是否冲突、原生职业标签及按钮可用性。早期 26124 界面对当次职业列表 12 项的检查不是 26972 实证，也不是对 ID 13 的直接判断。服务端可发送记录不等于客户端会接收新职业。无可信途径即报 BLOCKED 或证据确凿的 NO_GO；不得规避签名、认证、完整性、系统安全或版本校验，不得操作未知来源组件。
 
 **C1 及以后需 DECISION 明确放行。** 双方锁定可用 ID 和相同协议后，才做原生建角、出生与技能联调。不能通过就保留首个失败，不自动改用试验外手段。
+
+### C0-PREP · 逻辑清单（可立即并行）
+
+下述是固定 CP06 `src/server/game/DataStores/DB2Structure.h`、S1 的服务端契约，不是对客户端写入格式或加载支持的承诺。字段以下列拼法连接到服务端；客户端须以合法可核的 26972 同版结构对照。只在本机记录既有资源、具体映射、关系行主键及冲突情况，未确定填 UNKNOWN，不推断新表结构。
+
+| 关联 | 准备项 |
+|---|---|
+| 建角、选角及职业标签 | `ChrClasses`: ID 13，Filename BARBARIAN，Name/NameMale/NameFemale，DefaultSpec 9013，DisplayPower 3，StartingLevel 60，IconFileDataID、CreateScreenFileDataID、SelectScreenFileDataID 复用合法可用引用；AttackPowerPerStrength 需大于 0，具体量待核。检查职业标签、介绍、按钮容量/排序、职业图标及角色预览。 |
+| 种族资格 | 只复用 `ChrRaces` 的侏儒 7。客户端候选 `CharBaseInfo` 的种族 7/职业 13 关系（先核本版实际表与列，CP06 没有加载此表，不预设物理列名）。`CharStartOutfit` 如需，对照 RaceID/ClassID/SexID/ItemID 外观和起始主手。不要改其他组合。 |
+| 唯一专精与授予 | `ChrSpecialization`: ID 9013, ClassID 13, OrderIndex 0, Role 2, Flags 含 0x04 和 0x40，不含 0x20；Name/FemaleName/Description/SpellIconFileID。`SpecializationSpells`: SpecID 9013, SpellID 269713, OverridesSpellID 0；该关系为唯一学会来源。 |
+| 技能书 | `SkillLine`: ID 14913, CategoryID 7, DisplayName/Description/SpellIconFileID。`SkillRaceClassInfo`: SkillID 14913, RaceMask 64, ClassMask 4096, Availability 1, MinLevel ≤60。`SkillLineAbility`: SkillLine 14913, Spell 269713, 同掩码，AcquireMethod 0, SupercedesSpell 0；只是关联，不再次授予。 |
+| 原生法术 | `Spell`（CP06 并非 SpellName）: ID 269713, Name/NameSubtext/Description/AuraDescription。以下子表关联 SpellID 269713，默认难度。`SpellMisc`: SpellIconFileDataID、ActiveIconFileDataID、SchoolMask 1、近战 RangeIndex、瞬发 CastingTimeIndex、Speed 0、LaunchDelay 0，勿设隐藏、被动或日志隐藏。需要表现时 `SpellXSpellVisual`: SpellID/SpellVisualID 引用现有动作。 |
+| 扣费、目标、冷却 | `SpellLevels`: SpellLevel 60。`SpellCategories`: DefenseType 2, StartRecoveryCategory 133。`SpellCooldowns`: StartRecoveryTime 1500，RecoveryTime/CategoryRecoveryTime 0。`SpellEffect`: 仅 EffectIndex 0、Effect 2、ImplicitTarget [6,0] 的单个近战敌对目标，无附加触发；基础伤害由服务端结算。 |
+| 现有 Energy | `ChrClassesXPowerTypes`: ClassID 13，PowerType 3，仅此一项；复用 `PowerType` 现有 Energy 100，不替换全局定义。`SpellPower`: SpellID 269713, PowerType 3, ManaCost 35, OrderIndex 0，无附加、百分比、持续或替代费用。 |
+| 仅远端负责 | `class_expansion_requirement`、`playercreateinfo`、`player_levelstats`、必要的 `playercreateinfo_item` 与武器资格、物理结算、持久化和服务端同版数据核验。本地客户端协作者无需也不应更改这些。 |
+
+客户端协作者可以在 CLIENT JSON 中附加短字段 `prep_manifest`、`prep_validator`、`copy_load`、`prep_blocker`（无原始数据，示例值 UNKNOWN / PASS / BLOCKED / NOT_RUN；首错仅简短代号）。如工具不支持新增字段，用 summary 记录。准备完成不等于已加载、联调或准许开服。
 
 ## CLIENT · 本地协作者填写
 
@@ -63,7 +80,7 @@
 
 | 门 | 结果和边界 |
 |---|---|
-| 编译 | Linux / GCC / Debug，9 个变动的游戏 C++ 编译单元均通过，另核 CP06 对照模块及共享依赖。未做变更版双服整核联编、Windows CI、启动或登录。 |
+| 编译 | Linux / GCC / Debug，9 个变动的游戏 C++ 编译单元均通过，另核 CP06 对照模块及共享依赖。S1 同树 Windows x64 CI 已单独启动（run 49474469027，build 提交 a986908e），结果由该 run 给出；没有因此启动服务或登录。 |
 | 槽位 | 职业 13 掩码 4096；侏儒 7 掩码 64。1–12 保留，12 为恶魔猎手；宠物专精内部索引由 MAX_CLASSES 派生到 14，与 13 分开。职业、资源、专精在索引前校验。 |
 | 门槛 | 查职业、唯一专精、唯一 Energy、法术与技能页、Legion 职业门槛、种族出生资料；建角限定该组合，拒绝模板。新角色测试起点 60，GT 沿用战士列为暂定基准，不代表原 COA 职业成长。 |
 | 技能 | 新 ID 269713；通过专精授权、原生技能书关联与正常手动施放。所选近战怪须是当前攻击目标，需有效主手。以 CP06 祖先打击基础公式及 35 Energy 为参照，不借用 1464 结算；保留原生物理事件链。新职业读回 power1，不将 health 误读成能量。不改变既有角色的读取位置。 |
@@ -76,9 +93,11 @@
 
 ## DECISION · 总协调填写
 
-**C0 BLOCKED / C1 HOLD（不是永久 NO_GO）。** 依据 CLIENT 的 523988f8e4f1ff210d265865ee1287244b93fd62，随包静态数据未占用四个候选 ID；不覆盖服务端热修、正式运行时的 ID 冲突或 UI 功能。种族和 Energy 复用，按钮上限未证。**回退条件已由用户自备备份和独立测试副本满足，不要求一键回滚或逐步撤销。** 仅余阻塞：未实证该 build 能经正常、受支持方式在建角前原生加载新增职业，不要求重复扫描、下载、改装或启动。客户端停在 C0，服务端只做默认锁闭、可复核的离线检查点，保留旧服，不导库、不开服、不跑额外 CI。
+**C0-PREP OPEN / C0 原生加载 BLOCKED / C1 HOLD（不是永久 NO_GO）。** 依据 CLIENT 的 523988f8e4f1ff210d265865ee1287244b93fd62，随包静态数据未占用四个候选 ID；不覆盖服务端热修、正式运行时的 ID 冲突或 UI 功能。种族和 Energy 复用，按钮上限未证。**回退条件已由用户自备备份和独立测试副本满足，不要求一键回滚或逐步撤销。** 仅余阻塞：未实证该 build 能经正常、受支持方式在建角前原生加载新增职业，无需再扫描同一份安装、下载、提取或运行旧的预检。保留旧服，不导库、不开服、不跑额外 CI。
 
-**下一步以 A 为先，B 不替代 A。** 以下是验收顺序，不是当前操作授权。
+**立即并行：** 本地协作者不必等 Windows 编译、A 对照或测试服。请在隔离 B 副本和独立工作目录完成上面的引用清单、非交互参数化校验（显式输入工作目录/候选副本/清单/独立输出，禁止覆盖，JSON 汇总、一条首错和稳定退出码，不要求 stdin）。不改原安装或 A 组状态。可以复用原有图标、动画和声音的本机引用。只有确有适用于本 build 的正常、受支持扩展加载方法，且本机权限允许时，才可在 B 副本落实并保留首个可信证据；否则停在清单和校验。不得更换试验主 ID、改 EXE、绕任何保护或擅自连接测试服。
+
+**后续实机联调以 A 为先，B 不替代 A。** 这是实机验收的先后，不限制上述并行准备，也不授权现在连服。
 
 1. A0 对照：保留未改动客户端和原服，核原生侏儒职业列表的正常基线。已知战士成功进世界不能代替新职业建角。
 2. A1 未改动客户端：若独立同版实验服可在正常协议与许可内准备合规新增记录，先核双方有效 ID、服务端准入、公告和响应。获单独授权并更新决策后，在隔离环境观察原生建角前加载与侏儒职业按钮，继续可选→提交→选角持久显示→登录。服务器能列第 13 项不等于这些项通过；某次未出现也不表示引擎永远无法支持。仅服务端公告不是客户端已收的证据。
