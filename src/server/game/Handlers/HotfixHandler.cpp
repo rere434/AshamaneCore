@@ -18,6 +18,7 @@
 #include "WorldSession.h"
 #include "CoaA1aTrace.h"
 #include "CoaA1bData.h"
+#include "CoaNative26972.h"
 #include "Containers.h"
 #include "DB2Stores.h"
 #include "GameTime.h"
@@ -34,7 +35,8 @@ bool IsTrialRestricted(uint32 tableHash, int32 recordID)
 {
     // S1 never exposed this optional table. Only the selected new BaseInfo
     // row, not any previously unsupported stock row, may use this channel.
-    return CoaA1bData::IsProbeRecord(tableHash, recordID) || CoaA1bData::IsPreviewOnlyTable(tableHash);
+    return !CoaNative26972::EntryActive() &&
+        (CoaA1bData::IsProbeRecord(tableHash, recordID) || CoaA1bData::IsPreviewOnlyTable(tableHash));
 }
 }
 

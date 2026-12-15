@@ -447,7 +447,7 @@ bool Player::Create(ObjectGuid::LowType guidlow, WorldPackets::Character::Charac
 
     m_name = createInfo->Name;
 
-    if (!CoaNative26972::Admits(CoaNative26972::Active(), createInfo->Race, createInfo->Class, bool(createInfo->TemplateSet)))
+    if (!CoaNative26972::Admits(CoaNative26972::CanEnter(), createInfo->Race, createInfo->Class, bool(createInfo->TemplateSet)))
         return false;
     PlayerInfo const* info = sObjectMgr->GetPlayerInfo(createInfo->Race, createInfo->Class);
     if (!info)
@@ -18344,7 +18344,7 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     SetByteValue(UNIT_FIELD_BYTES_0, UNIT_BYTES_0_OFFSET_GENDER, gender);
 
     // check if race/class combination is valid
-    if (!CoaNative26972::Admits(CoaNative26972::Active(), getRace(), getClass()))
+    if (!CoaNative26972::Admits(CoaNative26972::CanEnter(), getRace(), getClass()))
         return false;
     PlayerInfo const* info = sObjectMgr->GetPlayerInfo(getRace(), getClass());
     if (!info)
@@ -18846,7 +18846,8 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     LearnSpecializationSpells();
 
     if (getClass() == CLASS_COA_BARBARIAN &&
-        (GetSpecializationId() != TALENT_SPEC_COA_BRUTALITY || !HasActiveSpell(CoaNative26972::Strike) ||
+        (GetSpecializationId() != TALENT_SPEC_COA_BRUTALITY ||
+         (!CoaNative26972::EntryActive() && !HasActiveSpell(CoaNative26972::Strike)) ||
          GetPowerType() != POWER_ENERGY))
     {
         TC_LOG_ERROR("entities.player.loading", "N1: specialization, active spell or Energy mismatch");

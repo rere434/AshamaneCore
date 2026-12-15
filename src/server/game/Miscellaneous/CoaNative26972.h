@@ -59,6 +59,9 @@ constexpr u32 SavedPowerField(u32 cls, u32 slot)
 
 bool Requested();
 bool Active();
+bool EntryRequested();
+bool EntryActive();
+inline bool CanEnter() { return Active() || EntryActive(); }
 bool Initialize(u32 realmBuild);
 }
 #endif

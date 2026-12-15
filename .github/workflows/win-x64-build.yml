@@ -1,27 +1,33 @@
-name: Windows x64
+name: COA Entry Windows x64
 
 on:
   push:
-  pull_request:
+    branches:
+      - 'build/coa-native-26972-entry-win64'
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: pwsh
     env:
       CMAKE_BUILD_TYPE: RelWithDebInfo
       OPENSSL_ROOT_DIR: C:/libs/openssl
     steps:
     - uses: actions/checkout@v7
-
-    - name: Set reusable strings
-      id: strings
-      shell: bash
-      run: |
-        echo "build-output-dir=${{ github.workspace }}/build" >> "$GITHUB_OUTPUT"
+      with:
+        fetch-depth: 2
+        persist-credentials: false
 
     - name: Get current OpenSSL version
       id: openssl-info
       run: |
+        $ErrorActionPreference = 'Stop'
         $VersionsUrl = "https://api.github.com/repos/slproweb/opensslhashes/contents/win32_openssl_hashes.json"
         $Headers = @{
           Accept="application/vnd.github.raw+json"
@@ -49,8 +55,9 @@ jobs:
     - name: Download and install Openssl 3.x
       if: ${{ steps.cache-openssl.outputs.cache-hit != 'true' }}
       run: |
-        (New-Object System.Net.WebClient).DownloadFile("${{ steps.openssl-info.outputs.url }}", "${{ env.TEMP }}\openssl.exe")
-        Start-Process -Wait -FilePath "${{ env.TEMP }}\openssl.exe" "/SILENT","/SP-","/SUPPRESSMSGBOXES",/DIR=${{ env.OPENSSL_ROOT_DIR }}
+        $ErrorActionPreference = 'Stop'
+        Invoke-WebRequest -Uri "${{ steps.openssl-info.outputs.url }}" -OutFile "$env:TEMP\openssl.exe"
+        Start-Process -Wait -WindowStyle Hidden -FilePath "$env:TEMP\openssl.exe" -ArgumentList "/SILENT","/SP-","/SUPPRESSMSGBOXES","/DIR=$env:OPENSSL_ROOT_DIR"
 
         # Quick Openssl install test
         & ${{ env.OPENSSL_ROOT_DIR }}/bin/openssl.exe version
@@ -69,36 +76,54 @@ jobs:
       with:
         arch: x64
 
+    - name: Check class admission and saved identity
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $PSNativeCommandUseErrorActionPreference = $true
+        cl.exe /nologo /EHsc /std:c++17 /Isrc/server/game/Miscellaneous contrib/coa_native_26972/entry_test.cpp /Fe:entry_test.exe
+        ./entry_test.exe
+
     - name: Configure CMake
       env:
         BOOST_ROOT: ${{ steps.install-boost.outputs.BOOST_ROOT }}
-      run: >
-        cmake -GNinja -S ${{ github.workspace }} -B ${{ steps.strings.outputs.build-output-dir }}
-        -DTOOLS=ON
+      run: |
+        $ErrorActionPreference = 'Stop'
+        cmake -GNinja -S . -B build -DTOOLS=OFF -DSCRIPTS=static -DWITH_DYNAMIC_LINKING=OFF
 
     - name: Build
       run: |
-        cmake --build ${{ steps.strings.outputs.build-output-dir }}
+        $ErrorActionPreference = 'Stop'
+        cmake --build build --target worldserver
 
     - name: Copy Dependencies
       run: |
-        cd ${{ steps.strings.outputs.build-output-dir }}/bin/
-        $mysqlRootPath = (Get-Item (Get-Content ${{ steps.strings.outputs.build-output-dir }}/CMakeCache.txt | Select-String '^MySQL_LIBRARY:FILEPATH=').ToString().Split('=')[1]).Directory.Parent.FullName
-        copy "$mysqlRootPath/lib/libmysql.dll" libmysql.dll
+        $ErrorActionPreference = 'Stop'
+        Set-Location -LiteralPath build/bin
+        $mysqlRootPath = (Get-Item (Get-Content ../CMakeCache.txt -Encoding UTF8 | Select-String '^MySQL_LIBRARY:FILEPATH=').ToString().Split('=')[1]).Directory.Parent.FullName
+        Copy-Item "$mysqlRootPath/lib/libmysql.dll" libmysql.dll
         # mysql may depend on a different version of openssl so copy its dlls first (override later with openssl's own if same version)
         Copy-Item -Path "$mysqlRootPath/bin/*" -Include libcrypto*,libssl* -Destination .
         Copy-Item -Path "${{ env.OPENSSL_ROOT_DIR }}/bin/*" -Include libcrypto*,libssl*,legacy* -Destination .
       
     - name: Check binaries
       run: |
-        cd ${{ steps.strings.outputs.build-output-dir }}/bin/
-        ./bnetserver --version
-        ./worldserver --version
+        $ErrorActionPreference = 'Stop'
+        $PSNativeCommandUseErrorActionPreference = $true
+        Set-Location -LiteralPath build/bin
+        ./worldserver.exe --version
+        if (!(Test-Path -LiteralPath libmysql.dll)) { throw 'Missing DLL' }
+        "commit=$env:GITHUB_SHA" | Set-Content -Encoding UTF8 BUILD.txt
+        Get-ChildItem -File -Path worldserver.exe,*.dll | Sort-Object Name | ForEach-Object {
+          '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName).Hash, $_.Name
+        } | Set-Content -Encoding UTF8 SHA256SUMS.txt
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v4
       with:
-        path: ${{ steps.strings.outputs.build-output-dir }}/bin/
-        name: AshamaneCoreMainWin64VS2022
-        # Set a custom retention for artifacts
-        #retention-days: 7
+        path: |
+          build/bin/worldserver.exe
+          build/bin/*.dll
+          build/bin/BUILD.txt
+          build/bin/SHA256SUMS.txt
+        if-no-files-found: error
+        name: COA-Entry-WorldServer-Win64

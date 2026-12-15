@@ -18,6 +18,8 @@
 
 #include "ObjectMgr.h"
 #include "CoaNative26972.h"
+#include <algorithm>
+#include <cstdlib>
 #include "Area.h"
 #include "AreaTriggerDataStore.h"
 #include "Chat.h"
@@ -3481,6 +3483,27 @@ void ObjectMgr::LoadPlayerInfo()
         }
     }
 
+    // Use the gnome starting location before generic race skills are assigned.
+    if (CoaNative26972::EntryRequested())
+    {
+        PlayerInfo const* source = _playerInfo[RACE_GNOME][CLASS_WARRIOR];
+        PlayerInfo*& target = _playerInfo[RACE_GNOME][CLASS_COA_BARBARIAN];
+        if (!source || target)
+        {
+            TC_LOG_ERROR("server.loading", "COA Entry: missing gnome start or conflicting class 13");
+            std::exit(1);
+        }
+        target = new PlayerInfo();
+        target->mapId = source->mapId;
+        target->areaId = source->areaId;
+        target->positionX = source->positionX;
+        target->positionY = source->positionY;
+        target->positionZ = source->positionZ;
+        target->orientation = source->orientation;
+        target->displayId_m = source->displayId_m;
+        target->displayId_f = source->displayId_f;
+    }
+
     // Load playercreate items
     TC_LOG_INFO("server.loading", "Loading Player Create Items Data...");
     {
@@ -3790,6 +3813,20 @@ void ObjectMgr::LoadPlayerInfo()
             ++count;
         }
         while (result->NextRow());
+
+        if (CoaNative26972::EntryRequested())
+        {
+            PlayerInfo const* source = _playerInfo[RACE_GNOME][CLASS_WARRIOR];
+            PlayerInfo* target = _playerInfo[RACE_GNOME][CLASS_COA_BARBARIAN];
+            if (!source->levelInfo || target->levelInfo)
+            {
+                TC_LOG_ERROR("server.loading", "COA Entry: missing or conflicting start stats");
+                std::exit(1);
+            }
+            uint32 const levels = sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL);
+            target->levelInfo = new PlayerLevelInfo[levels];
+            std::copy_n(source->levelInfo, levels, target->levelInfo);
+        }
 
         // Fill gaps and check integrity
         for (int race = 0; race < MAX_RACES; ++race)
@@ -10285,6 +10322,9 @@ void ObjectMgr::LoadRaceAndClassExpansionRequirements()
     }
     else
         TC_LOG_INFO("server.loading", ">> Loaded 0 class expansion requirements. DB table `class_expansion_requirement` is empty.");
+
+    if (CoaNative26972::EntryRequested())
+        _classExpansionRequirementStore.emplace(CLASS_COA_BARBARIAN, EXPANSION_LEGION);
 }
 
 void ObjectMgr::LoadRealmNames()

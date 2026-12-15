@@ -21,6 +21,7 @@
 #include "Common.h"
 #include "Errors.h"
 #include "DBStorageIterator.h"
+#include <cstring>
 #include <vector>
 
 class ByteBuffer;
@@ -98,6 +99,25 @@ public:
     T const* operator[](uint32 id) const { return LookupEntry(id); }
 
     uint32 GetNumRows() const { return _indexTableSize; }
+
+    // Startup only. The caller owns the record for the lifetime of the store.
+    bool AddStaticRecord(T& record)
+    {
+        uint32 const id = record.ID;
+        if (!_indexTable.AsT || id > 65535 || HasRecord(id))
+            return false;
+        if (id >= _indexTableSize)
+        {
+            char** expanded = new char*[id + 1]();
+            std::memcpy(expanded, _indexTable.AsT, sizeof(T*) * _indexTableSize);
+            delete[] _indexTable.AsChar;
+            _indexTable.AsT = reinterpret_cast<T**>(expanded);
+            _indexTableSize = id + 1;
+        }
+        _indexTable.AsT[id] = &record;
+        return true;
+    }
+
     bool Load(std::string const& path, uint32 locale) override
     {
         return DB2StorageBase::Load(path, locale, _indexTable.AsChar);

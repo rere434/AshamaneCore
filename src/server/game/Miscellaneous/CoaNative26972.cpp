@@ -26,6 +26,7 @@ namespace
 {
 // Written once during world initialization, before the client listener is started.
 bool ready = false;
+bool entryReady = false;
 
 bool Reject(char const* gate)
 {
@@ -140,12 +141,25 @@ bool Active()
     return ready;
 }
 
+bool EntryRequested()
+{
+    static bool const enabled = sConfigMgr->GetBoolDefault("Coa.Native26972.Entry.Enable", false);
+    return enabled;
+}
+
+bool EntryActive()
+{
+    return entryReady;
+}
+
 bool Initialize(u32 realmBuild)
 {
     ready = false;
-    if (!sConfigMgr->GetBoolDefault("Coa.Native26972.Enable", false))
+    entryReady = false;
+    bool const entry = EntryRequested();
+    if (!entry && !sConfigMgr->GetBoolDefault("Coa.Native26972.Enable", false))
         return true;
-    if (!Requested())
+    if (!entry && !Requested())
         return Reject("C0_CLIENT_LOADING_UNCONFIRMED");
     if (realmBuild != Build || sWorld->getIntConfig(CONFIG_EXPANSION) != EXPANSION_LEGION ||
         sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL) < StartLevel ||
@@ -166,6 +180,12 @@ bool Initialize(u32 realmBuild)
         if (race != RaceId && sObjectMgr->GetPlayerInfo(race, ClassId))
             return Reject("EXTRA_CLASS_RACE_PAIR");
 
+    if (entry)
+    {
+        entryReady = true;
+        TC_LOG_INFO("server.loading", "COA Entry: gnome class 13 ready for creation and login, no custom spell grant");
+        return true;
+    }
     if (!ValidGrant(*info))
         return Reject("SPEC_GRANT_OR_BOOK_LINK");
     if (!ValidStrike())

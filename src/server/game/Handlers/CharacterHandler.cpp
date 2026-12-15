@@ -306,7 +306,7 @@ void WorldSession::HandleCharEnum(PreparedQueryResult result)
         do
         {
             Field* fields = result->Fetch();
-            if (!CoaNative26972::Admits(CoaNative26972::Active(), fields[2].GetUInt8(), fields[3].GetUInt8()))
+            if (!CoaNative26972::Admits(CoaNative26972::CanEnter(), fields[2].GetUInt8(), fields[3].GetUInt8()))
                 continue;
             charEnum.Characters.emplace_back(fields);
 
@@ -396,7 +396,7 @@ void WorldSession::HandleCharUndeleteEnum(PreparedQueryResult result)
         do
         {
             Field* fields = result->Fetch();
-            if (!CoaNative26972::Admits(CoaNative26972::Active(), fields[2].GetUInt8(), fields[3].GetUInt8()))
+            if (!CoaNative26972::Admits(CoaNative26972::CanEnter(), fields[2].GetUInt8(), fields[3].GetUInt8()))
                 continue;
             WorldPackets::Character::EnumCharactersResult::CharacterInfo charInfo(fields);
 
@@ -429,8 +429,7 @@ void WorldSession::HandleCharUndeleteEnumOpcode(WorldPackets::Character::EnumCha
 
 void WorldSession::HandleCharCreateOpcode(WorldPackets::Character::CreateCharacter& charCreate)
 {
-    if (charCreate.CreateInfo->Class == CoaA1a::Record ||
-        !CoaNative26972::Admits(CoaNative26972::Active(), charCreate.CreateInfo->Race,
+    if (!CoaNative26972::Admits(CoaNative26972::CanEnter(), charCreate.CreateInfo->Race,
         charCreate.CreateInfo->Class, bool(charCreate.CreateInfo->TemplateSet)))
     {
         SendCharCreate(CHAR_CREATE_FAILED);
@@ -894,7 +893,8 @@ void WorldSession::HandlePlayerLogin(LoginQueryHolder const& holder)
     // Read the already fetched result without consuming/advancing it.
     if (PreparedQueryResult row = holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_FROM))
     {
-        if (row->Fetch()[4].GetUInt8() == CoaA1a::Record)
+        Field* fields = row->Fetch();
+        if (!CoaNative26972::Admits(CoaNative26972::CanEnter(), fields[3].GetUInt8(), fields[4].GetUInt8()))
         {
             AbortLogin(WorldPackets::Character::LoginFailureReason::NoCharacter);
             return;

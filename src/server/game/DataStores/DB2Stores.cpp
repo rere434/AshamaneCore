@@ -431,6 +431,7 @@ namespace
 }
 
 #include "CoaA1bData.inc"
+#include "CoaEntryData.inc"
 
 typedef std::vector<std::string> DB2StoreProblemList;
 
@@ -772,6 +773,9 @@ void DB2Manager::LoadStores(std::string const& dataPath, uint32 defaultLocale)
     LOAD_DB2(sWorldStateExpressionStore);
 
 #undef LOAD_DB2
+
+    if (CoaNative26972::EntryRequested())
+        CoaEntryData::Prepare(db2Path, defaultLocale);
 
     for (AreaGroupMemberEntry const* areaGroupMember : sAreaGroupMemberStore)
         _areaGroupMembers[areaGroupMember->AreaGroupID].push_back(areaGroupMember->AreaID);
@@ -1269,6 +1273,8 @@ void DB2Manager::LoadHotfixData()
     if (!result)
     {
         CoaA1bData::Complete();
+        if (CoaNative26972::EntryRequested())
+            CoaEntryData::Publish(_maxHotfixId);
         TC_LOG_INFO("server.loading", ">> Loaded 0 hotfix info entries.");
         return;
     }
@@ -1304,6 +1310,8 @@ void DB2Manager::LoadHotfixData()
                 store->EraseRecord(itr->first.second);
 
     CoaA1bData::Complete();
+    if (CoaNative26972::EntryRequested())
+        CoaEntryData::Publish(_maxHotfixId);
     TC_LOG_INFO("server.loading", ">> Loaded %u hotfix records in %u ms", count, GetMSTimeDiffToNow(oldMSTime));
 }
 
