@@ -48,7 +48,7 @@
 {
   "contract": "N1.0",
   "build": "7.3.5.26972",
-  "read_head": "6f3b6ece2337485bbc29ac4fd3444e1b5cc0f42e",
+  "read_head": "d67a7911bde594eddc0abdcf90d828c74863c486",
   "supported_channel": "BLOCKED",
   "channel_basis": "CASC-only install; no loose DBFilesClient directory and no patch archive found. No supported/reversible 26972 client route evidenced for adding native class/spell data before character creation. Server hotfix alone is not treated as client UI support proof.",
   "ids": {
@@ -70,11 +70,17 @@
   "relogin": "UNKNOWN",
   "existing_classes": "OCCUPIED_1_12; class_13_EMPTY",
   "first_blocker": "C0_BLOCKED_NO_SUPPORTED_REVERSIBLE_CLIENT_LOAD_CHANNEL",
-  "summary": "C0-PREP only. Local logical manifest and non-interactive validator completed in an isolated workspace; fixed IDs, scope policy, candidate build metadata and no-overwrite behaviour checked. No client copy, EXE, plugin, map/data extraction, server package or connection changed. No supported/reversible 26972 client loading method for native class/spell data before character creation was evidenced, so install was not performed and C0 remains blocked.",
+  "summary": "C0-PREP and S1 A0 offline preparation complete. Local logical manifest, non-interactive validator, A0 archive hashes and Windows build identity were checked. A0 generator produced one isolated four-file plan with READY_OFFLINE and no DB updates or client start. No client copy, EXE, plugin, maps/data, server package, database or connection changed. Native class loading remains BLOCKED and A0 deployment/live testing is NOT_RUN pending explicit authorization.",
   "prep_manifest": "PASS",
   "prep_validator": "PASS",
   "copy_load": "BLOCKED",
-  "prep_blocker": "C0_PREP_NO_SUPPORTED_REVERSIBLE_CLIENT_LOAD_CHANNEL"
+  "prep_blocker": "C0_PREP_NO_SUPPORTED_REVERSIBLE_CLIENT_LOAD_CHANNEL",
+  "a0_prep": "PASS",
+  "a0_plan": "READY_OFFLINE",
+  "a0_tool_hashes": "PASS",
+  "a0_windows_build": "a986908e72f0",
+  "a0_deploy": "NOT_RUN",
+  "a0_blocker": "A0_DEPLOY_NOT_AUTHORIZED"
 }```
 <!-- CLIENT:END -->
 
