@@ -16,6 +16,8 @@
  */
 
 #include "WorldSession.h"
+#include "CoaA1aTrace.h"
+#include "CoaA1bData.h"
 #include "Containers.h"
 #include "DB2Stores.h"
 #include "GameTime.h"
@@ -23,6 +25,18 @@
 #include "Log.h"
 #include "ObjectDefines.h"
 #include "World.h"
+#include <algorithm>
+#include <iterator>
+
+namespace
+{
+bool IsTrialRestricted(uint32 tableHash, int32 recordID)
+{
+    // S1 never exposed this optional table. Only the selected new BaseInfo
+    // row, not any previously unsupported stock row, may use this channel.
+    return CoaA1bData::IsProbeRecord(tableHash, recordID) || CoaA1bData::IsPreviewOnlyTable(tableHash);
+}
+}
 
 void WorldSession::HandleDBQueryBulk(WorldPackets::Hotfix::DBQueryBulk& dbQuery)
 {
@@ -33,8 +47,15 @@ void WorldSession::HandleDBQueryBulk(WorldPackets::Hotfix::DBQueryBulk& dbQuery)
         return;
     }
 
+    CoaA1a::Probe const probe = CoaA1a::Current(this);
     for (WorldPackets::Hotfix::DBQueryBulk::DBQueryRecord const& record : dbQuery.Queries)
     {
+        bool const reserved = IsTrialRestricted(dbQuery.TableHash, int32(record.RecordID));
+        if (reserved && !probe.AllowsBulk(dbQuery.TableHash, record.RecordID))
+            continue;
+        bool const observeClass = probe.trace && probe.Bulk(dbQuery.TableHash, record.RecordID);
+        if (observeClass)
+            CoaA1a::Request(this, probe, CoaA1a::Path::Bulk);
         WorldPackets::Hotfix::DBReply dbReply;
         dbReply.TableHash = dbQuery.TableHash;
         dbReply.RecordID = record.RecordID;
@@ -51,13 +72,40 @@ void WorldSession::HandleDBQueryBulk(WorldPackets::Hotfix::DBQueryBulk& dbQuery)
             dbReply.Timestamp = time(NULL);
         }
 
-        SendPacket(dbReply.Write());
+        if (reserved && !CoaA1a::Current(this).AllowsBulk(dbQuery.TableHash, record.RecordID))
+            continue;
+        WorldPacket const* const packet = dbReply.Write();
+        SendPacket(packet);
+        if (observeClass)
+            CoaA1a::Reply(this, probe, CoaA1a::Path::Bulk, store == &sChrClassesStore,
+                dbReply.Allow, dbReply.Data.size());
     }
 }
 
 void WorldSession::SendAvailableHotfixes(int32 version)
 {
-    SendPacket(WorldPackets::Hotfix::AvailableHotfixes(version, sDB2Manager.GetHotfixData()).Write());
+    CoaA1a::Probe const probe = CoaA1a::Current(this);
+    auto const& stock = sDB2Manager.GetHotfixData();
+    std::map<uint64, int32> filtered;
+    auto const& catalog = CoaA1a::FilterCatalog(stock, probe, filtered, IsTrialRestricted)
+        ? filtered : stock;
+    WorldPackets::Hotfix::AvailableHotfixes message(version, catalog);
+    WorldPacket const* const packet = message.Write();
+
+    bool encoded = false, exact = false;
+    if (probe.trace)
+    {
+        auto const target = catalog.find(probe.Key());
+        bool const found = target != catalog.end();
+        encoded = found && packet->size() >= 8 &&
+            CoaA1a::EncodedAt(packet->contents(), packet->size(),
+                std::size_t(std::distance(catalog.begin(), target)), probe.Key());
+        exact = found && target->second == CoaA1a::Record &&
+            sDB2Manager.GetStorage(probe.table) == &sChrClassesStore;
+    }
+    SendPacket(packet);
+    if (probe.trace)
+        CoaA1a::Catalog(this, probe, encoded, exact);
 }
 
 void WorldSession::HandleHotfixRequest(WorldPackets::Hotfix::HotfixRequest& hotfixQuery)
@@ -65,10 +113,22 @@ void WorldSession::HandleHotfixRequest(WorldPackets::Hotfix::HotfixRequest& hotf
     std::map<uint64, int32> const& hotfixes = sDB2Manager.GetHotfixData();
     WorldPackets::Hotfix::HotfixResponse hotfixQueryResponse;
     hotfixQueryResponse.Hotfixes.reserve(hotfixQuery.Hotfixes.size());
+    CoaA1a::Probe const probe = CoaA1a::Current(this);
+    bool requestedClass = false, classMapped = false, classHasData = false;
+    std::size_t classBytes = 0;
     for (uint64 hotfixId : hotfixQuery.Hotfixes)
     {
+        bool const observeClass = probe.trace && probe.Hotfix(hotfixId);
+        if (observeClass)
+        {
+            requestedClass = true;
+            CoaA1a::Request(this, probe, CoaA1a::Path::Hotfix);
+        }
         if (int32 const* hotfix = Trinity::Containers::MapGetValuePtr(hotfixes, hotfixId))
         {
+            if (IsTrialRestricted(PAIR64_HIPART(hotfixId), *hotfix) &&
+                !probe.AllowsHotfix(hotfixId, *hotfix))
+                continue;
             DB2StorageBase const* storage = sDB2Manager.GetStorage(PAIR64_HIPART(hotfixId));
 
             WorldPackets::Hotfix::HotfixResponse::HotfixData hotfixData;
@@ -80,9 +140,28 @@ void WorldSession::HandleHotfixRequest(WorldPackets::Hotfix::HotfixRequest& hotf
                 storage->WriteRecord(hotfixData.RecordID, GetSessionDbcLocale(), *hotfixData.Data);
             }
 
+            if (observeClass && storage == &sChrClassesStore && hotfixData.RecordID == CoaA1a::Record)
+            {
+                classMapped = true;
+                classHasData = hotfixData.Data.has_value();
+                classBytes = classHasData ? hotfixData.Data->size() : 0;
+            }
             hotfixQueryResponse.Hotfixes.emplace_back(std::move(hotfixData));
         }
     }
 
-    SendPacket(hotfixQueryResponse.Write());
+    // Recheck once for the combined response; keep every unrelated response
+    // if the bounded preview closed during record preparation.
+    if (probe && !CoaA1a::Current(this))
+    {
+        auto& entries = hotfixQueryResponse.Hotfixes;
+        entries.erase(std::remove_if(entries.begin(), entries.end(), [](auto const& entry)
+        {
+            return IsTrialRestricted(PAIR64_HIPART(entry.ID), entry.RecordID);
+        }), entries.end());
+    }
+    WorldPacket const* const packet = hotfixQueryResponse.Write();
+    SendPacket(packet);
+    if (requestedClass)
+        CoaA1a::Reply(this, probe, CoaA1a::Path::Hotfix, classMapped, classHasData, classBytes);
 }

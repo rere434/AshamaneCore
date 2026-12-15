@@ -17,6 +17,7 @@
  */
 
 #include "WorldSession.h"
+#include "CoaA1aTrace.h"
 #include "CoaNative26972.h"
 #include "AccountMgr.h"
 #include "ArtifactPackets.h"
@@ -428,7 +429,8 @@ void WorldSession::HandleCharUndeleteEnumOpcode(WorldPackets::Character::EnumCha
 
 void WorldSession::HandleCharCreateOpcode(WorldPackets::Character::CreateCharacter& charCreate)
 {
-    if (!CoaNative26972::Admits(CoaNative26972::Active(), charCreate.CreateInfo->Race,
+    if (charCreate.CreateInfo->Class == CoaA1a::Record ||
+        !CoaNative26972::Admits(CoaNative26972::Active(), charCreate.CreateInfo->Race,
         charCreate.CreateInfo->Class, bool(charCreate.CreateInfo->TemplateSet)))
     {
         SendCharCreate(CHAR_CREATE_FAILED);
@@ -824,6 +826,7 @@ void WorldSession::HandleCharDeleteOpcode(WorldPackets::Character::CharDelete& c
 
 void WorldSession::HandlePlayerLoginOpcode(WorldPackets::Character::PlayerLogin& playerLogin)
 {
+    CoaA1a::Stop(this, CoaA1a::End::Login);
     if (PlayerLoading() || GetPlayer() != NULL)
     {
         TC_LOG_ERROR("network", "Player tries to login again, AccountId = %d", GetAccountId());
@@ -887,6 +890,17 @@ void WorldSession::HandleLoadScreenOpcode(WorldPackets::Character::LoadingScreen
 
 void WorldSession::HandlePlayerLogin(LoginQueryHolder const& holder)
 {
+    // CHAR_SEL_CHARACTER columns: guid, account, name, race, class, ...
+    // Read the already fetched result without consuming/advancing it.
+    if (PreparedQueryResult row = holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_FROM))
+    {
+        if (row->Fetch()[4].GetUInt8() == CoaA1a::Record)
+        {
+            AbortLogin(WorldPackets::Character::LoginFailureReason::NoCharacter);
+            return;
+        }
+    }
+
     ObjectGuid playerGuid = holder.GetGuid();
 
     Player* pCurrChar = new Player(this);

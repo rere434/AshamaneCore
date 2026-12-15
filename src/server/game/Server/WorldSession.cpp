@@ -21,6 +21,12 @@
 */
 
 #include "WorldSession.h"
+#include "CoaA1aTrace.h"
+#include "CoaA1bData.h"
+#include "CoaNative26972.h"
+#include "Config.h"
+#include "DB2Stores.h"
+#include "Log.h"
 #include "QueryHolder.h"
 #include "AccountMgr.h"
 #include "AuthenticationPackets.h"
@@ -60,6 +66,141 @@ namespace {
 std::string const DefaultPlayerName = "<none>";
 
 } // namespace
+
+
+namespace
+{
+char const* A1aStage(CoaA1a::Observable const& event) noexcept
+{
+    using CoaA1a::Kind;
+    switch (event.kind)
+    {
+        case Kind::Open: return "open";
+        case Kind::Catalog: return "catalog_send_path";
+        case Kind::HotfixRequest: return "hotfix_request";
+        case Kind::HotfixNegative: return "hotfix_no_matching_body";
+        case Kind::HotfixSubmit: return "hotfix_body_send_path";
+        case Kind::BulkRequest: return "bulk_request";
+        case Kind::BulkNegative: return "bulk_no_matching_body";
+        case Kind::BulkSubmit: return "bulk_body_send_path";
+        case Kind::Close:
+            switch (event.reason)
+            {
+                case CoaA1a::End::Timeout: return "close_timeout";
+                case CoaA1a::End::Login: return "close_login";
+                case CoaA1a::End::Attach: return "close_attach";
+                case CoaA1a::End::Disconnect: return "close_disconnect";
+            }
+    }
+    return "internal";
+}
+
+void EmitA1a(CoaA1a::Observable const& event) noexcept
+{
+    try
+    {
+        TC_LOG_INFO("coa.a1a",
+            "A1A seq=%u stage=%s enus=1 encoded=%u exact_record=%u allow_data=%u bytes=%zu",
+            event.seq, A1aStage(event),
+            unsigned(event.encoded), unsigned(event.exactRecord), unsigned(event.allowData), event.bytes);
+    }
+    catch (...) { } // A diagnostic logger must not affect normal send or teardown behavior.
+}
+
+CoaA1a::Window A1aWindow(EmitA1a);
+}
+
+static_assert(LOCALE_enUS == CoaA1a::EnUS && CoaNative26972::Build == CoaA1a::Build &&
+    CoaNative26972::ClassId == CoaA1a::Record && !CoaNative26972::HandoffGranted,
+    "This preview source must not be built with native class handoff.");
+
+void CoaA1a::Begin(WorldSession const* session, bool verifiedLoopback, bool unqueued) noexcept
+{
+    try
+    {
+        if (!verifiedLoopback || !unqueued || realm.Build != Build || !A1aWindow.Fresh() ||
+            session->GetSessionDbLocaleIndex() != LOCALE_enUS || session->GetSessionDbcLocale() != LOCALE_enUS ||
+            session->GetExpansion() != EXPANSION_LEGION || session->GetAccountExpansion() < EXPANSION_LEGION)
+            return;
+
+        // Snapshot opt-in once; no reload-driven activation or rearming. Existing
+        // native gameplay configuration remains a separate mandatory veto.
+        static Eligibility const configured = []
+        {
+            Eligibility config;
+            config.enabled = sConfigMgr->GetBoolDefault("Coa.Native26972.A1bPreview.Enable", false);
+            if (config.enabled)
+            {
+                config.notice = sConfigMgr->GetIntDefault("Coa.Native26972.A1bPreview.ClassNoticeId", 0);
+                config.baseNotice = sConfigMgr->GetIntDefault("Coa.Native26972.A1bPreview.BaseInfoNoticeId", 0);
+                config.trace = sConfigMgr->GetBoolDefault("Coa.Native26972.A1bPreview.Trace", false);
+            }
+            return config;
+        }();
+        if (!configured.enabled || configured.notice < 1 || configured.notice > MaxNotice ||
+            configured.baseNotice < 1 || configured.baseNotice > MaxNotice || configured.notice == configured.baseNotice ||
+            sConfigMgr->GetBoolDefault("Coa.Native26972.Enable", false))
+            return;
+
+        // The preview must not run alongside an existing packet capture or
+        // broad identity-bearing network diagnostics.
+        if (!sConfigMgr->GetStringDefault("PacketLogFile", "").empty() ||
+            sLog->ShouldLog("network.opcode", LOG_LEVEL_TRACE) ||
+            sLog->ShouldLog("network", LOG_LEVEL_DEBUG))
+            return;
+
+        CoaA1bData::Records rows{};
+        if (!CoaA1bData::TryGetRecords(rows) ||
+            rows.Expansion != EXPANSION_LEGION ||
+            rows.ClassHash != sChrClassesStore.GetTableHash() || sDB2Manager.GetStorage(rows.ClassHash) != &sChrClassesStore ||
+            sObjectMgr->GetClassExpansionRequirements().count(Record))
+            return;
+
+        Eligibility e = configured;
+        e.loopback = verifiedLoopback;
+        e.unqueued = unqueued;
+        e.build = realm.Build;
+        e.rawLocale = session->GetSessionDbLocaleIndex();
+        e.dbcLocale = session->GetSessionDbcLocale();
+        e.expansionAllowed = session->GetExpansion() == EXPANSION_LEGION &&
+            session->GetAccountExpansion() >= EXPANSION_LEGION;
+        e.expansion = rows.Expansion;
+        e.table = rows.ClassHash;
+        e.baseTable = rows.BaseInfoHash;
+        e.baseRecord = rows.BaseInfoRecord;
+        e.exactStorage = sDB2Manager.GetStorage(rows.BaseInfoHash) != nullptr;
+
+        if (NoticesMatch(sDB2Manager.GetHotfixData(), e.Select()))
+            A1aWindow.Begin(session, e);
+    }
+    catch (...) { } // Fail closed; no change to the session handshake.
+}
+
+CoaA1a::Probe CoaA1a::Current(WorldSession const* session) noexcept
+{
+    try { return A1aWindow.Get(session); } catch (...) { return {}; }
+}
+
+void CoaA1a::Catalog(WorldSession const* session, Probe probe, bool encoded, bool exactRecord) noexcept
+{
+    try { A1aWindow.Catalog(session, probe, encoded, exactRecord); } catch (...) { }
+}
+
+void CoaA1a::Request(WorldSession const* session, Probe probe, Path path) noexcept
+{
+    try { A1aWindow.Request(session, probe, path); } catch (...) { }
+}
+
+void CoaA1a::Reply(WorldSession const* session, Probe probe, Path path, bool exactRecord, bool allowData,
+                   std::size_t bytes) noexcept
+{
+    try { A1aWindow.Reply(session, probe, path, exactRecord, allowData, bytes); } catch (...) { }
+}
+
+void CoaA1a::Stop(WorldSession const* session, End reason) noexcept
+{
+    try { A1aWindow.Stop(session, reason); } catch (...) { }
+}
 
 bool MapSessionFilter::Process(WorldPacket* packet)
 {
@@ -159,6 +300,7 @@ WorldSession::WorldSession(uint32 id, std::string&& name, uint32 battlenetAccoun
 /// WorldSession destructor
 WorldSession::~WorldSession()
 {
+    CoaA1a::Stop(this, CoaA1a::End::Disconnect);
     ///- unload player if not unloaded
     if (_player)
         LogoutPlayer (true);
@@ -335,7 +477,13 @@ bool WorldSession::Update(uint32 diff, PacketFilter& updater)
     ///- Before we process anything:
     /// If necessary, kick the player from the character select screen
     if (IsConnectionIdle())
+    {
+        CoaA1a::Stop(this, CoaA1a::End::Disconnect);
         m_Socket[CONNECTION_TYPE_REALM]->CloseSocket();
+    }
+    if (updater.ProcessUnsafe() && CoaA1a::Current(this) &&
+        (!m_Socket[CONNECTION_TYPE_REALM] || !m_Socket[CONNECTION_TYPE_REALM]->IsOpen()))
+        CoaA1a::Stop(this, CoaA1a::End::Disconnect);
 
     ///- Retrieve packets from the receive queue and call the appropriate handlers
     /// not process packets if socket already closed
@@ -652,6 +800,7 @@ void WorldSession::LogoutPlayer(bool save)
 /// Kick a player out of the World
 void WorldSession::KickPlayer()
 {
+    CoaA1a::Stop(this, CoaA1a::End::Disconnect);
     for (uint8 i = 0; i < 2; ++i)
     {
         if (m_Socket[i])
@@ -878,6 +1027,8 @@ void WorldSession::HandleAddonRegisteredPrefixesOpcode(WorldPackets::Chat::ChatR
 
 void WorldSession::SetPlayer(Player* player)
 {
+    if (player)
+        CoaA1a::Stop(this, CoaA1a::End::Attach);
     _player = player;
 
     // set m_GUID that can be used while player loggined and later until m_playerRecentlyLogout not reset
@@ -1046,6 +1197,11 @@ void WorldSession::InitializeSession()
         SendAuthResponse(ERROR_INTERNAL, false);
         return;
     }
+
+    // Existing admitted realm connection; only actual peer address, never a
+    // user-supplied host/forwarding header. No logging or retention of the address.
+    if (!m_inQueue && m_Socket[CONNECTION_TYPE_REALM] && m_Socket[CONNECTION_TYPE_REALM]->IsOpen())
+        CoaA1a::Begin(this, m_Socket[CONNECTION_TYPE_REALM]->GetRemoteIpAddress().is_loopback(), true);
 
     struct ForkJoinState
     {

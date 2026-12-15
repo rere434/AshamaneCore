@@ -16,6 +16,7 @@
  */
 
 #include "WorldSession.h"
+#include "CoaA1aTrace.h"
 #include "AuthenticationPackets.h"
 #include "BattlenetRpcErrorCodes.h"
 #include "BattlePayMgr.h"
@@ -26,10 +27,12 @@
 #include "Realm.h"
 #include "SystemPackets.h"
 #include "World.h"
+#include <unordered_map>
 
 void WorldSession::SendAuthResponse(uint32 code, bool queued, uint32 queuePos)
 {
     WorldPackets::Auth::AuthResponse response;
+    std::unordered_map<uint8, uint8> previewClasses; // Lifetime includes the original Write().
     response.Result = code;
 
     if (code == ERROR_OK)
@@ -49,7 +52,10 @@ void WorldSession::SendAuthResponse(uint32 code, bool queued, uint32 queuePos)
             for (auto const& templ : sCharacterTemplateDataStore->GetCharacterTemplates())
                 response.SuccessInfo->Templates.push_back(&templ.second);
 
-        response.SuccessInfo->AvailableClasses = &sObjectMgr->GetClassExpansionRequirements();
+        auto const& classes = sObjectMgr->GetClassExpansionRequirements();
+        response.SuccessInfo->AvailableClasses = &classes;
+        if (!queued && CoaA1a::CopyPreviewClasses(classes, CoaA1a::Current(this), previewClasses))
+            response.SuccessInfo->AvailableClasses = &previewClasses;
     }
 
     if (queued)

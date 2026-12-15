@@ -17,9 +17,12 @@
 
 #include "DB2Stores.h"
 #include "CoaNative26972.h"
+#include "CoaA1bData.h"
+#include "Config.h"
 #include "Containers.h"
 #include "DatabaseEnv.h"
 #include "DB2LoadInfo.h"
+#include "CoaA1bStore.h"
 #include "Hash.h"
 #include "IteratorPair.h"
 #include "Log.h"
@@ -426,6 +429,8 @@ namespace
     WMOAreaTableLookupContainer _wmoAreaTableLookup;
     WorldMapAreaByAreaIDContainer _worldMapAreaByAreaID;
 }
+
+#include "CoaA1bData.inc"
 
 typedef std::vector<std::string> DB2StoreProblemList;
 
@@ -1242,6 +1247,7 @@ void DB2Manager::LoadStores(std::string const& dataPath, uint32 defaultLocale)
         exit(1);
     }
 
+    CoaA1bData::Prepare(db2Path,defaultLocale);
     TC_LOG_INFO("server.loading", ">> Initialized " SZFMTD " DB2 data stores in %u ms", _stores.size(), GetMSTimeDiffToNow(oldMSTime));
 }
 
@@ -1262,6 +1268,7 @@ void DB2Manager::LoadHotfixData()
 
     if (!result)
     {
+        CoaA1bData::Complete();
         TC_LOG_INFO("server.loading", ">> Loaded 0 hotfix info entries.");
         return;
     }
@@ -1278,6 +1285,7 @@ void DB2Manager::LoadHotfixData()
         uint32 tableHash = fields[1].GetUInt32();
         int32 recordId = fields[2].GetInt32();
         bool deleted = fields[3].GetBool();
+        CoaA1bData::Observe(id,tableHash,recordId,deleted);
         if (_stores.find(tableHash) == _stores.end())
         {
             TC_LOG_ERROR("sql.sql", "Table `hotfix_data` references unknown DB2 store by hash 0x%X in hotfix id %d", tableHash, id);
@@ -1295,6 +1303,7 @@ void DB2Manager::LoadHotfixData()
             if (DB2StorageBase* store = Trinity::Containers::MapGetValuePtr(_stores, itr->first.first))
                 store->EraseRecord(itr->first.second);
 
+    CoaA1bData::Complete();
     TC_LOG_INFO("server.loading", ">> Loaded %u hotfix records in %u ms", count, GetMSTimeDiffToNow(oldMSTime));
 }
 
