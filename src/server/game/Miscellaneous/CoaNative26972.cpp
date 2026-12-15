@@ -41,9 +41,18 @@ bool ValidClass()
     auto const* energy = sDB2Manager.GetPowerTypeEntry(POWER_ENERGY);
     if (!c || !c->Filename || std::strcmp(c->Filename, "BARBARIAN") ||
         c->DefaultSpec != SpecId || c->StartingLevel != StartLevel || c->DisplayPower != Energy ||
-        !c->IconFileDataID || !c->CreateScreenFileDataID || !c->SelectScreenFileDataID ||
         !c->AttackPowerPerStrength || !sChrClassesStore.LookupEntry(CLASS_DEMON_HUNTER) ||
         !sChrRacesStore.LookupEntry(RaceId) || !energy || energy->MaxBasePower != int(Cap))
+        return false;
+    if (EntryRequested())
+    {
+        // 26972 uses zero for both warrior screen files. Only the icon is required.
+        auto const* stock = sChrClassesStore.LookupEntry(CLASS_WARRIOR);
+        if (!stock || !MatchesEntryArt(c->IconFileDataID, c->CreateScreenFileDataID, c->SelectScreenFileDataID,
+            stock->IconFileDataID, stock->CreateScreenFileDataID, stock->SelectScreenFileDataID))
+            return false;
+    }
+    else if (!c->IconFileDataID || !c->CreateScreenFileDataID || !c->SelectScreenFileDataID)
         return false;
     if (!s || s->ClassID != ClassId || s->OrderIndex || s->Role != ROLE_DAMAGE ||
         !(s->Flags & CHR_SPECIALIZATION_FLAG_MELEE) || !(s->Flags & CHR_SPECIALIZATION_FLAG_RECOMMENDED) ||

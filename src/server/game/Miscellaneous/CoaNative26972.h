@@ -61,6 +61,10 @@ bool Requested();
 bool Active();
 bool EntryRequested();
 bool EntryActive();
+constexpr bool MatchesEntryArt(u32 icon, u32 create, u32 select, u32 stockIcon, u32 stockCreate, u32 stockSelect)
+{
+    return icon && icon == stockIcon && create == stockCreate && select == stockSelect;
+}
 inline bool CanEnter() { return Active() || EntryActive(); }
 bool Initialize(u32 realmBuild);
 }
