@@ -16,6 +16,7 @@
  */
 
 #include "DB2Stores.h"
+#include "CoaNative26972.h"
 #include "Containers.h"
 #include "DatabaseEnv.h"
 #include "DB2LoadInfo.h"
@@ -27,6 +28,7 @@
 #include "Timer.h"
 #include "Util.h"
 #include <array>
+#include <cstdlib>
 #include <sstream>
 #include <cctype>
 
@@ -830,13 +832,22 @@ void DB2Manager::LoadStores(std::string const& dataPath, uint32 defaultLocale)
 
         for (ChrClassesXPowerTypesEntry const* power : powers)
         {
+            // Validate before any table access, including the scan for the next slot.
+            if (!CoaNative26972::ValidPowerIndex(power->ClassID, power->PowerType, MAX_CLASSES, MAX_POWERS))
+            {
+                TC_LOG_ERROR("server.loading", "Out-of-range class / power in ChrClassesXPowerTypes");
+                std::exit(1);
+            }
             uint32 index = 0;
             for (uint32 j = 0; j < MAX_POWERS; ++j)
                 if (_powersByClass[power->ClassID][j] != MAX_POWERS)
                     ++index;
 
-            ASSERT(power->ClassID < MAX_CLASSES);
-            ASSERT(power->PowerType < MAX_POWERS);
+            if (index >= MAX_POWERS_PER_CLASS)
+            {
+                TC_LOG_ERROR("server.loading", "Too many class power slots in ChrClassesXPowerTypes");
+                std::exit(1);
+            }
             _powersByClass[power->ClassID][power->PowerType] = index;
         }
     }
@@ -844,8 +855,12 @@ void DB2Manager::LoadStores(std::string const& dataPath, uint32 defaultLocale)
     memset(_chrSpecializationsByIndex, 0, sizeof(_chrSpecializationsByIndex));
     for (ChrSpecializationEntry const* chrSpec : sChrSpecializationStore)
     {
-        ASSERT(chrSpec->ClassID < MAX_CLASSES);
-        ASSERT(chrSpec->OrderIndex < MAX_SPECIALIZATIONS);
+        if (!CoaNative26972::ValidSpecIndex(chrSpec->ClassID, chrSpec->OrderIndex, MAX_CLASSES,
+            MAX_SPECIALIZATIONS, (chrSpec->Flags & CHR_SPECIALIZATION_FLAG_PET_OVERRIDE_SPEC) != 0))
+        {
+            TC_LOG_ERROR("server.loading", "Invalid class or order in ChrSpecialization");
+            std::exit(1);
+        }
 
         uint32 storageIndex = chrSpec->ClassID;
         if (chrSpec->Flags & CHR_SPECIALIZATION_FLAG_PET_OVERRIDE_SPEC)
@@ -1414,6 +1429,8 @@ char const* DB2Manager::GetClassName(uint8 class_, LocaleConstant locale /*= DEF
 
 uint32 DB2Manager::GetPowerIndexByClass(Powers power, uint32 classId) const
 {
+    if (classId >= MAX_CLASSES || power < 0 || power >= MAX_POWERS)
+        return MAX_POWERS;
     return _powersByClass[classId][power];
 }
 
@@ -1431,6 +1448,8 @@ char const* DB2Manager::GetChrRaceName(uint8 race, LocaleConstant locale /*= DEF
 
 ChrSpecializationEntry const* DB2Manager::GetChrSpecializationByIndex(uint32 class_, uint32 index) const
 {
+    if (class_ > PET_SPEC_OVERRIDE_CLASS_INDEX || index >= MAX_SPECIALIZATIONS)
+        return nullptr;
     return _chrSpecializationsByIndex[class_][index];
 }
 

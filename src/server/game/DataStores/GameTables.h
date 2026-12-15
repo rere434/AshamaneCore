@@ -242,6 +242,7 @@ inline float GetGameTableColumnForClass(T const* row, int32 class_)
 {
     switch (class_)
     {
+        case CLASS_COA_BARBARIAN: // N1: use an existing melee GT column; no extra client GT required
         case CLASS_WARRIOR:
             return row->Warrior;
         case CLASS_PALADIN:
@@ -277,6 +278,7 @@ inline float GetSpellScalingColumnForClass(GtSpellScalingEntry const* row, int32
 {
     switch (class_)
     {
+        case CLASS_COA_BARBARIAN: // N1: use an existing melee GT column; no extra client GT required
         case CLASS_WARRIOR:
             return row->Warrior;
         case CLASS_PALADIN:

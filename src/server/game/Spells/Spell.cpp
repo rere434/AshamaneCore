@@ -17,6 +17,8 @@
  */
 
 #include "Spell.h"
+#include "Creature.h"
+#include "CoaNative26972.h"
 #include "Battlefield.h"
 #include "BattlefieldMgr.h"
 #include "Battleground.h"
@@ -4802,7 +4804,9 @@ void Spell::TakePower()
     {
         Powers powerType = Powers(cost.Power);
         bool hit = true;
-        if (m_caster->IsPlayer())
+        // N1 inherits CP06's full base cost on a committed miss, not a partial refund.
+        bool const fixedStrikeCost = m_spellInfo->Id == CoaNative26972::Strike && CoaNative26972::Active();
+        if (m_caster->IsPlayer() && !fixedStrikeCost)
         {
             if (powerType == POWER_RAGE || powerType == POWER_ENERGY || powerType == POWER_RUNES)
             {
@@ -5042,6 +5046,49 @@ void Spell::HandleEffects(Unit* pUnitTarget, Item* pItemTarget, GameObject* pGOT
 
 SpellCastResult Spell::CheckCast(bool strict, uint32* param1 /*= nullptr*/, uint32* param2 /*= nullptr*/)
 {
+    if (m_spellInfo->Id == CoaNative26972::Strike && CoaNative26972::Active())
+    {
+        // Retain the normal client cast, cooldown, range and resource checks below.
+        Player* p = m_caster->ToPlayer();
+        if (!p || IsTriggered() || m_CastItem || m_triggeredByAuraSpell ||
+            !CoaNative26972::MatchesIdentity(p->getRace(), p->getClass(), p->GetSpecializationId(),
+                p->GetActiveTalentGroup(), p->getLevel()) || !p->HasActiveSpell(m_spellInfo->Id) ||
+            p->GetPowerType() != POWER_ENERGY || p->GetCommandStatus(CHEAT_POWER) ||
+            p->GetCommandStatus(CHEAT_COOLDOWN))
+            return SPELL_FAILED_SPELL_UNAVAILABLE;
+
+        if (!p->IsInWorld() || !p->IsAlive() || p->InBattleground() || p->InArena() ||
+            p->IsCharmed() || p->GetVehicle() || p->IsMounted() || p->IsInFlight() ||
+            p->HasUnitState(UNIT_STATE_CANNOT_AUTOATTACK) ||
+            p->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_PACIFIED | UNIT_FLAG_SERVER_CONTROLLED | UNIT_FLAG_STUNNED) ||
+            p->HasAuraType(SPELL_AURA_MOD_PACIFY) || p->HasAuraType(SPELL_AURA_MOD_PACIFY_SILENCE))
+            return SPELL_FAILED_CASTER_AURASTATE;
+
+        Item* main = p->GetWeaponForAttack(BASE_ATTACK, true);
+        if (!p->CanUseAttackType(BASE_ATTACK) || !main || !main->GetTemplate() ||
+            !CoaNative26972::StrikeBase(p->GetTotalAttackPowerValue(BASE_ATTACK), main->GetTemplate()->GetDelay()))
+            return SPELL_FAILED_EQUIPPED_ITEM_CLASS_MAINHAND;
+
+        Unit* target = m_targets.GetUnitTarget();
+        if (!target || target != p->GetSelectedUnit() || target != p->GetVictim() ||
+            !target->IsCreature() || !target->IsInWorld() || !target->IsAlive() || !target->IsInMap(p) ||
+            target->IsInFlight() || target->IsControlledByPlayer() || target->IsCharmedOwnedByPlayerOrPlayer() ||
+            target->ToCreature()->IsEvadingAttacks() || !p->IsValidAttackTarget(target) ||
+            !p->CanSeeOrDetect(target, false, true))
+            return SPELL_FAILED_BAD_TARGETS;
+        if (!p->IsWithinLOSInMap(target))
+            return SPELL_FAILED_LINE_OF_SIGHT;
+        if (!p->IsWithinMeleeRange(target))
+            return SPELL_FAILED_OUT_OF_RANGE;
+        if (!p->isInFront(target, 3.14159265f))
+            return SPELL_FAILED_UNIT_NOT_INFRONT;
+
+        // Reject modifiers that would turn this into a different-cost action.
+        if (m_powerCost.size() != 1 || !CoaNative26972::FixedCost(m_powerCost[0].Power,
+            m_powerCost[0].Amount, m_powerCost[0].OptionalAmount))
+            return SPELL_FAILED_SPELL_UNAVAILABLE;
+    }
+
     // check death state
     if (!m_caster->IsAlive() && !m_spellInfo->IsPassive() && !(m_spellInfo->HasAttribute(SPELL_ATTR0_CASTABLE_WHILE_DEAD) || (IsTriggered() && !m_triggeredByAuraSpell)))
         return SPELL_FAILED_CASTER_DEAD;

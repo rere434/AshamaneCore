@@ -17,6 +17,7 @@
  */
 
 #include "ObjectMgr.h"
+#include "CoaNative26972.h"
 #include "Area.h"
 #include "AreaTriggerDataStore.h"
 #include "Chat.h"
@@ -10257,6 +10258,10 @@ void ObjectMgr::LoadRaceAndClassExpansionRequirements()
 
             uint8 classID = fields[0].GetInt8();
             uint8 expansion = fields[1].GetInt8();
+
+            // A stray world row cannot advertise an unapproved class in AuthResponse.
+            if (classID == CLASS_COA_BARBARIAN && !CoaNative26972::Requested())
+                continue;
 
             ChrClassesEntry const* classEntry = sChrClassesStore.LookupEntry(classID);
             if (!classEntry)

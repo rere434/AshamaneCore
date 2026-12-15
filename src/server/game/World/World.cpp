@@ -21,6 +21,7 @@
 */
 
 #include "World.h"
+#include "CoaNative26972.h"
 #include "AccountMgr.h"
 #include "AchievementMgr.h"
 #include "ArchaeologyMgr.h"
@@ -2220,6 +2221,8 @@ void World::SetInitialWorldSettings()
 
     TC_LOG_INFO("server.loading", "Loading race and class expansion requirements...");
     sObjectMgr->LoadRaceAndClassExpansionRequirements();
+    if (!CoaNative26972::Initialize(realm.Build))
+        std::exit(1);
 
     TC_LOG_INFO("server.loading", "Loading character templates...");
     sCharacterTemplateDataStore->LoadCharacterTemplates();

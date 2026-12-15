@@ -76,3 +76,19 @@ endif()
 if (USE_COREPCH)
   add_cxx_pch(game ${PRIVATE_PCH_HEADER})
 endif ()
+
+# Explicit offline target; not part of the normal build or installation.
+if (NOT BUILD_SHARED_LIBS AND CMAKE_SYSTEM_NAME STREQUAL "Linux"
+    AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang"
+    AND EXISTS "${CMAKE_SOURCE_DIR}/contrib/coa_native_26972/offline.cpp")
+  add_executable(coa_n1_offline EXCLUDE_FROM_ALL
+    "${CMAKE_SOURCE_DIR}/contrib/coa_native_26972/offline.cpp"
+    Server/Packet.cpp
+    Server/Packets/AuthenticationPackets.cpp
+    Server/Packets/HotfixPackets.cpp)
+  # Only the outbound serializers are exercised. Do not pull in inbound
+  # session handlers, world initialization, DB connections or a game listener.
+  target_compile_options(coa_n1_offline PRIVATE -ffunction-sections -fdata-sections)
+  target_link_options(coa_n1_offline PRIVATE -Wl,--gc-sections)
+  target_link_libraries(coa_n1_offline PRIVATE trinity-core-interface game-interface)
+endif()

@@ -17,6 +17,7 @@
  */
 
 #include "WorldSession.h"
+#include "CoaNative26972.h"
 #include "AccountMgr.h"
 #include "ArtifactPackets.h"
 #include "AuthenticationPackets.h"
@@ -303,7 +304,10 @@ void WorldSession::HandleCharEnum(PreparedQueryResult result)
     {
         do
         {
-            charEnum.Characters.emplace_back(result->Fetch());
+            Field* fields = result->Fetch();
+            if (!CoaNative26972::Admits(CoaNative26972::Active(), fields[2].GetUInt8(), fields[3].GetUInt8()))
+                continue;
+            charEnum.Characters.emplace_back(fields);
 
             WorldPackets::Character::EnumCharactersResult::CharacterInfo& charInfo = charEnum.Characters.back();
 
@@ -391,6 +395,8 @@ void WorldSession::HandleCharUndeleteEnum(PreparedQueryResult result)
         do
         {
             Field* fields = result->Fetch();
+            if (!CoaNative26972::Admits(CoaNative26972::Active(), fields[2].GetUInt8(), fields[3].GetUInt8()))
+                continue;
             WorldPackets::Character::EnumCharactersResult::CharacterInfo charInfo(fields);
 
             TC_LOG_INFO("network", "Loading undeleted char guid %s from account %u.", charInfo.Guid.ToString().c_str(), GetAccountId());
@@ -422,6 +428,13 @@ void WorldSession::HandleCharUndeleteEnumOpcode(WorldPackets::Character::EnumCha
 
 void WorldSession::HandleCharCreateOpcode(WorldPackets::Character::CreateCharacter& charCreate)
 {
+    if (!CoaNative26972::Admits(CoaNative26972::Active(), charCreate.CreateInfo->Race,
+        charCreate.CreateInfo->Class, bool(charCreate.CreateInfo->TemplateSet)))
+    {
+        SendCharCreate(CHAR_CREATE_FAILED);
+        return;
+    }
+
     if (!HasPermission(rbac::RBAC_PERM_SKIP_CHECK_CHARACTER_CREATION_TEAMMASK))
     {
         if (uint32 mask = sWorld->getIntConfig(CONFIG_CHARACTER_CREATING_DISABLED))

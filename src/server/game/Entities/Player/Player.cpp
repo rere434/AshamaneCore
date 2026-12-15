@@ -17,6 +17,7 @@
  */
 
 #include "Player.h"
+#include "CoaNative26972.h"
 #include "AreaTrigger.h"
 #include "AreaTriggerPackets.h"
 #include "AccountMgr.h"
@@ -446,6 +447,8 @@ bool Player::Create(ObjectGuid::LowType guidlow, WorldPackets::Character::Charac
 
     m_name = createInfo->Name;
 
+    if (!CoaNative26972::Admits(CoaNative26972::Active(), createInfo->Race, createInfo->Class, bool(createInfo->TemplateSet)))
+        return false;
     PlayerInfo const* info = sObjectMgr->GetPlayerInfo(createInfo->Race, createInfo->Class);
     if (!info)
     {
@@ -536,6 +539,8 @@ bool Player::Create(ObjectGuid::LowType guidlow, WorldPackets::Character::Charac
         start_level = sWorld->getIntConfig(CONFIG_START_DEATH_KNIGHT_PLAYER_LEVEL);
     else if (getClass() == CLASS_DEMON_HUNTER)
         start_level = sWorld->getIntConfig(CONFIG_START_DEMON_HUNTER_PLAYER_LEVEL);
+    else if (getClass() == CLASS_COA_BARBARIAN)
+        start_level = CoaNative26972::StartLevel;
     else if (getRace() >= RACE_NIGHTBORNE)
         start_level = 20;
 
@@ -18339,6 +18344,8 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     SetByteValue(UNIT_FIELD_BYTES_0, UNIT_BYTES_0_OFFSET_GENDER, gender);
 
     // check if race/class combination is valid
+    if (!CoaNative26972::Admits(CoaNative26972::Active(), getRace(), getClass()))
+        return false;
     PlayerInfo const* info = sObjectMgr->GetPlayerInfo(getRace(), getClass());
     if (!info)
     {
@@ -18810,6 +18817,9 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     _LoadSkills(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_SKILLS));
     UpdateSkillsForLevel(); //update skills after load, to make sure they are correctly update at player load
 
+    if (getClass() == CLASS_COA_BARBARIAN && !CoaNative26972::MatchesIdentity(
+        getRace(), getClass(), fields[36].GetUInt32(), fields[64].GetUInt8(), getLevel()))
+        return false;
     SetPrimarySpecialization(fields[36].GetUInt32());
     SetActiveTalentGroup(fields[64].GetUInt8());
     ChrSpecializationEntry const* primarySpec = sChrSpecializationStore.LookupEntry(GetPrimarySpecialization());
@@ -18834,6 +18844,14 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     GetSession()->GetCollectionMgr()->LoadItemAppearances();
 
     LearnSpecializationSpells();
+
+    if (getClass() == CLASS_COA_BARBARIAN &&
+        (GetSpecializationId() != TALENT_SPEC_COA_BRUTALITY || !HasActiveSpell(CoaNative26972::Strike) ||
+         GetPowerType() != POWER_ENERGY))
+    {
+        TC_LOG_ERROR("entities.player.loading", "N1: specialization, active spell or Energy mismatch");
+        return false;
+    }
 
     _LoadGlyphs(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_GLYPHS));
     _LoadAuras(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_AURAS), holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_AURA_EFFECTS), time_diff);
@@ -18909,7 +18927,7 @@ bool Player::LoadFromDB(ObjectGuid guid, CharacterDatabaseQueryHolder const& hol
     {
         if (GetPowerIndex(Powers(i)) != MAX_POWERS)
         {
-            uint32 savedPower = fields[56 + loadedPowers].GetUInt32();
+            uint32 savedPower = fields[CoaNative26972::SavedPowerField(getClass(), loadedPowers)].GetUInt32();
             uint32 maxPower = GetUInt32Value(UNIT_FIELD_MAXPOWER + loadedPowers);
             SetPower(Powers(i), (savedPower > maxPower) ? maxPower : savedPower);
             if (++loadedPowers >= MAX_POWERS_PER_CLASS)

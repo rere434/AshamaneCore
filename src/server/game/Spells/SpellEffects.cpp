@@ -17,6 +17,7 @@
  */
 
 #include "Spell.h"
+#include "CoaNative26972.h"
 #include "AccountMgr.h"
 #include "ArchaeologyMgr.h"
 #include "ArchaeologyPlayerMgr.h"
@@ -434,6 +435,17 @@ void Spell::EffectSchoolDMG(SpellEffIndex effIndex)
 
     if (unitTarget && unitTarget->IsAlive())
     {
+        if (m_spellInfo->Id == CoaNative26972::Strike && CoaNative26972::Active())
+        {
+            // One effect, one opponent, no proxy spell or secondary DealDamage.
+            // Leave the stock critical roll, armor, absorption and combat log intact.
+            Player* p = m_caster->ToPlayer();
+            Item* main = p ? p->GetWeaponForAttack(BASE_ATTACK, true) : nullptr;
+            if (effIndex == EFFECT_0 && unitTarget == m_targets.GetUnitTarget() && main && main->GetTemplate())
+                m_damage += int32(CoaNative26972::StrikeBase(p->GetTotalAttackPowerValue(BASE_ATTACK), main->GetTemplate()->GetDelay()));
+            return;
+        }
+
         bool apply_direct_bonus = true;
 
         // Meteor like spells (divided damage to targets)

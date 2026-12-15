@@ -223,11 +223,12 @@ enum Classes : uint8
     CLASS_WARLOCK       = 9,
     CLASS_MONK          = 10,
     CLASS_DRUID         = 11,
-    CLASS_DEMON_HUNTER  = 12
+    CLASS_DEMON_HUNTER  = 12,
+    CLASS_COA_BARBARIAN = 13 // N1 native probe, not the legacy COA identity 12
 };
 
 // max1 for player class
-#define MAX_CLASSES       13
+#define MAX_CLASSES       14
 
 #define CLASSMASK_ALL_PLAYABLE     \
     ((1<<(CLASS_WARRIOR-1))      | \
@@ -241,7 +242,8 @@ enum Classes : uint8
      (1<<(CLASS_WARLOCK-1))      | \
      (1<<(CLASS_MONK-1))         | \
      (1<<(CLASS_DRUID-1))        | \
-     (1<<(CLASS_DEMON_HUNTER-1)))
+     (1<<(CLASS_DEMON_HUNTER-1))| \
+     (1<<(CLASS_COA_BARBARIAN-1)))
 
 // valid classes for creature_template.unit_class
 enum UnitClass
