@@ -48,7 +48,7 @@
 {
   "contract": "N1.0",
   "build": "7.3.5.26972",
-  "read_head": "d67a7911bde594eddc0abdcf90d828c74863c486",
+  "read_head": "5b481aa25aa388bac0431a72c89437eae8d0c006",
   "supported_channel": "BLOCKED",
   "channel_basis": "CASC-only install; no loose DBFilesClient directory and no patch archive found. No supported/reversible 26972 client route evidenced for adding native class/spell data before character creation. Server hotfix alone is not treated as client UI support proof.",
   "ids": {
@@ -70,7 +70,7 @@
   "relogin": "UNKNOWN",
   "existing_classes": "OCCUPIED_1_12; class_13_EMPTY",
   "first_blocker": "C0_BLOCKED_NO_SUPPORTED_REVERSIBLE_CLIENT_LOAD_CHANNEL",
-  "summary": "C0-PREP and S1 A0 offline preparation complete. Local logical manifest, non-interactive validator, A0 archive hashes and Windows build identity were checked. A0 generator produced one isolated four-file plan with READY_OFFLINE and no DB updates or client start. No client copy, EXE, plugin, maps/data, server package, database or connection changed. Native class loading remains BLOCKED and A0 deployment/live testing is NOT_RUN pending explicit authorization.",
+  "summary": "A0 isolated S1 deployment completed in a dedicated local environment: separate DB instance and ports, A0 warrior-name hotfix applied, class 13 locked, COA module disabled, and no client or existing server changes. Server startup completed and logged a request from an unmodified 26972 enUS client; character-creation screen observation remains for the operator. C0 native class loading remains BLOCKED.",
   "prep_manifest": "PASS",
   "prep_validator": "PASS",
   "copy_load": "BLOCKED",
@@ -79,9 +79,13 @@
   "a0_plan": "READY_OFFLINE",
   "a0_tool_hashes": "PASS",
   "a0_windows_build": "a986908e72f0",
-  "a0_deploy": "NOT_RUN",
-  "a0_blocker": "A0_DEPLOY_NOT_AUTHORIZED"
-}```
+  "a0_deploy": "PASS",
+  "a0_blocker": "PENDING_OPERATOR_CREATE_SCREEN_OBSERVATION",
+  "a0_class_13": "LOCKED",
+  "a0_client_state": "UNMODIFIED",
+  "a0_existing_services": "UNCHANGED"
+}
+```
 <!-- CLIENT:END -->
 
 ## SERVER · 总协调填写
