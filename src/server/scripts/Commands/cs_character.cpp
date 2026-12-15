@@ -24,18 +24,26 @@ EndScriptData */
 
 #include "AccountMgr.h"
 #include "Chat.h"
+#include "CharacterPackets.h"
+#include "CoaEntryCommand.h"
+#include "CoaNative26972.h"
+#include "Config.h"
 #include "DatabaseEnv.h"
 #include "DB2Stores.h"
 #include "Log.h"
+#include "MotionMaster.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "PlayerDump.h"
 #include "Player.h"
+#include "Realm.h"
 #include "ReputationMgr.h"
 #include "ScriptMgr.h"
 #include "World.h"
 #include "WorldSession.h"
 #include <sstream>
+
+#include "CoaEntryConsole.inc"
 
 class character_commandscript : public CommandScript
 {
@@ -59,6 +67,7 @@ public:
 
         static std::vector<ChatCommand> characterCommandTable =
         {
+            { "barbarian",     rbac::RBAC_PERM_COMMAND_CHARACTER_CUSTOMIZE,       true,  &CoaEntry::Handle,                   "" },
             { "customize",     rbac::RBAC_PERM_COMMAND_CHARACTER_CUSTOMIZE,       true,  &HandleCharacterCustomizeCommand,      "", },
             { "changefaction", rbac::RBAC_PERM_COMMAND_CHARACTER_CHANGEFACTION,   true,  &HandleCharacterChangeFactionCommand,  "", },
             { "changerace",    rbac::RBAC_PERM_COMMAND_CHARACTER_CHANGERACE,      true,  &HandleCharacterChangeRaceCommand,     "", },

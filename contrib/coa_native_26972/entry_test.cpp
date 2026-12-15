@@ -1,11 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "CoaNative26972.h"
+#include "CoaEntryCommand.h"
 #include <cassert>
 
 namespace n = CoaNative26972;
 
 int main()
 {
+    CoaEntry::Request req;
+    assert(CoaEntry::Parse("create auto Borin 0", req) && req.create && !req.account && req.name == "Borin");
+    assert(CoaEntry::Parse("create 42 Hilda 1 2 3 4 5 6", req) && req.account == 42 && req.appearance[4] == 6);
+    assert(CoaEntry::Parse("check auto Borin", req) && !req.create);
+    assert(!CoaEntry::Parse("create 0 Borin 0", req));
+    assert(!CoaEntry::Parse("create -1 Borin 0", req));
+    assert(!CoaEntry::Parse("create auto Borin 2", req));
+    assert(!CoaEntry::Parse("create auto Borin 0 0 0 1", req));
+    assert(!CoaEntry::Parse("create auto Borin 0 0 0 1 0 256", req));
+    assert(!CoaEntry::Parse("check auto Borin 1", req));
+    assert(!CoaEntry::Parse("delete auto Borin", req));
     static_assert(!n::HandoffGranted && n::ClassId == 13 && n::RaceId == 7);
     static_assert(n::SpecId == 9013 && n::StartLevel == 60);
     static_assert(n::MatchesEntryArt(1, 0, 0, 1, 0, 0));

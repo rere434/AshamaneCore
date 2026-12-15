@@ -21218,7 +21218,13 @@ void Player::SaveToDB(bool create /*=false*/)
     if (m_session->isLogingOut() || !sWorld->getBoolConfig(CONFIG_STATS_SAVE_ONLY_ON_LOGOUT))
         _SaveStats(trans);
 
-    CharacterDatabase.CommitTransaction(trans);
+    // Offline console creation reads the new character back before publishing it.
+    bool const offlineEntry = create && getClass() == CLASS_COA_BARBARIAN &&
+        CoaNative26972::EntryActive() && GetSession()->GetRemoteAddress().empty();
+    if (offlineEntry)
+        CharacterDatabase.DirectCommitTransaction(trans);
+    else
+        CharacterDatabase.CommitTransaction(trans);
 
     // TODO: Move this out
     LoginDatabaseTransaction trans2 = LoginDatabase.BeginTransaction();
@@ -29740,14 +29746,18 @@ bool Player::ValidateAppearance(uint8 race, uint8 class_, uint8 gender, uint8 ha
         if (sDB2Manager.HasCharSections(race, gender, CharBaseSectionVariation::FacialHair) || !sDB2Manager.HasCharacterFacialHairStyle(race, gender, facialHairID))
             return false;
 
-    if (!IsSectionValid(race, class_, gender, CharBaseSectionVariation::CustomDisplay1, customDisplay[0], 0, create))
-        return false;
-
-    if (!IsSectionValid(race, class_, gender, CharBaseSectionVariation::CustomDisplay2, customDisplay[1], 0, create))
-        return false;
-
-    if (!IsSectionValid(race, class_, gender, CharBaseSectionVariation::CustomDisplay3, customDisplay[2], 0, create))
-        return false;
+    CharBaseSectionVariation const slots[] = {CharBaseSectionVariation::CustomDisplay1,
+        CharBaseSectionVariation::CustomDisplay2, CharBaseSectionVariation::CustomDisplay3};
+    static_assert(PLAYER_CUSTOM_DISPLAY_SIZE == 3, "26972 custom display slots");
+    for (uint8 i = 0; i < PLAYER_CUSTOM_DISPLAY_SIZE; ++i)
+    {
+        if (IsSectionValid(race, class_, gender, slots[i], customDisplay[i], 0, create))
+            continue;
+        // Only an absent option may use the zero default.
+        if (class_ != CLASS_COA_BARBARIAN || race != RACE_GNOME || !CoaNative26972::EntryActive() ||
+            customDisplay[i] || sDB2Manager.HasCharSections(race, gender, slots[i]))
+            return false;
+    }
 
     return true;
 }
