@@ -48,7 +48,7 @@
 {
   "contract": "N1.0",
   "build": "7.3.5.26972",
-  "read_head": "89a3f35ac3e29636648ed2e6b7a8bdea13b8a17a",
+  "read_head": "1809be34f4d10d9b30086df9f69caa61939d54bf",
   "supported_channel": "BLOCKED",
   "channel_basis": "CASC-only install; no loose DBFilesClient directory and no patch archive found. No supported/reversible 26972 client route evidenced for adding native class/spell data before character creation. Server hotfix alone is not treated as client UI support proof.",
   "ids": {
@@ -70,7 +70,7 @@
   "relogin": "UNKNOWN",
   "existing_classes": "OCCUPIED_1_12; class_13_EMPTY",
   "first_blocker": "C0_BLOCKED_NO_SUPPORTED_REVERSIBLE_CLIENT_LOAD_CHANNEL",
-  "summary": "A1a offline package hashes, synthetic self-test and generated plan hashes all passed. A five-file A1a preparation plan was generated in an isolated workspace from the existing 26972 ChrClasses.db2. No SQL was executed, no database or service changed, and the client was not touched. A1a deployment remains NOT_RUN pending explicit authorization; C0 native class loading remains BLOCKED.",
+  "summary": "A1a was staged on a disposable hotfix clone in the isolated S1 environment; clean A0 state was left unchanged and class 13 creation remained disabled. An unmodified 26972 enUS client connected to the isolated worldserver, but available logs contain no per-key hotfix evidence. Announcement, request and response are therefore UNKNOWN, not PASS. C0 native class loading remains BLOCKED.",
   "prep_manifest": "PASS",
   "prep_validator": "PASS",
   "copy_load": "BLOCKED",
@@ -88,8 +88,12 @@
   "a1a_plan": "READY_OFFLINE",
   "a1a_tool_hashes": "PASS",
   "a1a_self_test": "PASS",
-  "a1a_deploy": "NOT_RUN",
-  "a1a_blocker": "A1A_DEPLOY_NOT_AUTHORIZED"
+  "a1a_deploy": "PASS",
+  "a1a_blocker": "A1A_NO_PER_KEY_LIVE_EVIDENCE",
+  "a1a_client_connected": "PASS",
+  "a1a_announce": "UNKNOWN",
+  "a1a_request": "UNKNOWN",
+  "a1a_response": "UNKNOWN"
 }
 ```
 <!-- CLIENT:END -->
