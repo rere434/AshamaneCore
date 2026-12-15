@@ -48,7 +48,7 @@
 {
   "contract": "N1.0",
   "build": "7.3.5.26972",
-  "read_head": "d217ed42c97a6e64a8cbe4a3f61b6495d2212963",
+  "read_head": "56592d9fb662ec4297cf134e3a48af64d3c5b4fb",
   "supported_channel": "BLOCKED",
   "channel_basis": "CASC-only install; no loose DBFilesClient directory and no patch archive found. No supported/reversible 26972 client route evidenced for adding native class/spell data before character creation. Server hotfix alone is not treated as client UI support proof.",
   "ids": {
@@ -70,7 +70,7 @@
   "relogin": "UNKNOWN",
   "existing_classes": "OCCUPIED_1_12; class_13_EMPTY",
   "first_blocker": "C0_BLOCKED_NO_SUPPORTED_REVERSIBLE_CLIENT_LOAD_CHANNEL",
-  "summary": "A1b source and Windows worldserver packages were verified offline: external and internal hashes passed, synthetic self-test passed, and the worldserver build identity matched the published A1b build record. No SQL was generated or executed, no service was started or switched, no client file changed, and no gameplay state changed. A1b deployment remains NOT_RUN pending explicit authorization; C0 native class loading remains BLOCKED.",
+  "summary": "A1b offline preparation stopped at the CharBaseInfo header check. The table hash and layout matched the expected values, but the locale marker in the actual 26972 enUS extraction is outside the script's accepted range. No output was produced, no database was opened, no service was started or switched, and no client file changed. The check was not bypassed; A1b waits for a corrected plan or script from the owner. C0 native class loading remains BLOCKED.",
   "prep_manifest": "PASS",
   "prep_validator": "PASS",
   "copy_load": "BLOCKED",
@@ -100,9 +100,9 @@
   "a1b_packages": "PASS",
   "a1b_source_selftest": "PASS",
   "a1b_worldserver_build": "cc8562ee75fe",
-  "a1b_prep": "NOT_RUN",
+  "a1b_prep": "BLOCKED",
   "a1b_deploy": "NOT_RUN",
-  "a1b_blocker": "A1B_DEPLOY_NOT_AUTHORIZED"
+  "a1b_blocker": "A1B_PREP_BASE_HEADER_LOCALE_UNEXPECTED"
 }
 ```
 <!-- CLIENT:END -->
