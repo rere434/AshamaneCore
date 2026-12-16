@@ -21218,13 +21218,7 @@ void Player::SaveToDB(bool create /*=false*/)
     if (m_session->isLogingOut() || !sWorld->getBoolConfig(CONFIG_STATS_SAVE_ONLY_ON_LOGOUT))
         _SaveStats(trans);
 
-    // Offline console creation reads the new character back before publishing it.
-    bool const offlineEntry = create && getClass() == CLASS_COA_BARBARIAN &&
-        CoaNative26972::EntryActive() && GetSession()->GetRemoteAddress().empty();
-    if (offlineEntry)
-        CharacterDatabase.DirectCommitTransaction(trans);
-    else
-        CharacterDatabase.CommitTransaction(trans);
+    CharacterDatabase.CommitTransaction(trans);
 
     // TODO: Move this out
     LoginDatabaseTransaction trans2 = LoginDatabase.BeginTransaction();

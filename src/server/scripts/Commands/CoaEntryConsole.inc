@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Included by cs_character.cpp. Only the offline local test realm accepts this command.
+#include <chrono>
+#include <thread>
+
 namespace CoaEntry
 {
 namespace
@@ -88,9 +91,10 @@ char const* CanCreate(Owner const& owner, Creation const& info)
 
     if (sObjectMgr->IsReservedName(info.Name) || !ObjectMgr::GetPlayerGUIDByName(info.Name).IsEmpty())
         return "NAME_UNAVAILABLE";
-    auto count = CharacterDatabase.PQuery("SELECT COUNT(*), COALESCE(SUM(class=13),0) "
+    auto count = CharacterDatabase.PQuery("SELECT COUNT(*), COUNT(CASE WHEN class=13 THEN 1 END) "
         "FROM characters WHERE account=%u", owner.id);
-    auto total = LoginDatabase.PQuery("SELECT COALESCE(SUM(numchars),0) FROM realmcharacters WHERE acctid=%u", owner.id);
+    auto total = LoginDatabase.PQuery("SELECT CAST(COALESCE(SUM(numchars),0) AS UNSIGNED) "
+        "FROM realmcharacters WHERE acctid=%u", owner.id);
     if (!count || !total)
         return "COUNT_FAILED";
     if (count->Fetch()[1].GetUInt64())
@@ -105,6 +109,19 @@ char const* CanCreate(Owner const& owner, Creation const& info)
             info.Face, info.FacialHairStyle, info.Skin, info.CustomDisplay, create))
             return "INVALID_APPEARANCE";
     return nullptr;
+}
+
+// SaveToDB uses async-only statements. Keep the wait local to the offline console.
+bool WaitForSave(std::string const& name, ObjectGuid guid)
+{
+    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    do
+    {
+        if (ObjectMgr::GetPlayerGUIDByName(name) == guid)
+            return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    } while (std::chrono::steady_clock::now() < deadline);
+    return false;
 }
 
 char const* Create(Owner const& owner, Request const& req)
@@ -135,7 +152,7 @@ char const* Create(Owner const& owner, Request const& req)
     player.setCinematic(1);
     player.SaveToDB(true);
     auto const guid = player.GetGUID();
-    bool const saved = ObjectMgr::GetPlayerGUIDByName(info.Name) == guid;
+    bool const saved = WaitForSave(info.Name, guid);
     if (saved)
     {
         sWorld->UpdateRealmCharCount(owner.id);
