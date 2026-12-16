@@ -825,6 +825,8 @@ void WorldSession::HandleCharDeleteOpcode(WorldPackets::Character::CharDelete& c
 
 void WorldSession::HandlePlayerLoginOpcode(WorldPackets::Character::PlayerLogin& playerLogin)
 {
+    if (CoaNative26972::EntryActive())
+        TC_LOG_INFO("server.loading", "COA Entry: player login requested");
     CoaA1a::Stop(this, CoaA1a::End::Login);
     if (PlayerLoading() || GetPlayer() != NULL)
     {
@@ -849,6 +851,8 @@ void WorldSession::HandlePlayerLoginOpcode(WorldPackets::Character::PlayerLogin&
 
 void WorldSession::HandleContinuePlayerLogin()
 {
+    if (CoaNative26972::EntryActive())
+        TC_LOG_INFO("server.loading", "COA Entry: instance connection received");
     if (!PlayerLoading() || GetPlayer())
     {
         KickPlayer();
@@ -910,6 +914,8 @@ void WorldSession::HandlePlayerLogin(LoginQueryHolder const& holder)
     // "GetAccountId() == db stored account id" checked in LoadFromDB (prevent login not own character using cheating tools)
     if (!pCurrChar->LoadFromDB(playerGuid, holder))
     {
+        if (CoaNative26972::EntryActive())
+            TC_LOG_ERROR("server.loading", "COA Entry: player load failed");
         SetPlayer(NULL);
         KickPlayer();                                       // disconnect client, player no set to session and it will not deleted or saved at kick
         delete pCurrChar;                                   // delete it manually
@@ -1057,6 +1063,9 @@ void WorldSession::HandlePlayerLogin(LoginQueryHolder const& holder)
     }
 
     pCurrChar->SendInitialPacketsAfterAddToMap();
+
+    if (CoaNative26972::EntryActive() && pCurrChar->getClass() == CLASS_COA_BARBARIAN)
+        TC_LOG_INFO("server.loading", "COA Entry: class 13 initial world packets sent");
 
     CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_UPD_CHAR_ONLINE);
     stmt->setUInt64(0, pCurrChar->GetGUID().GetCounter());

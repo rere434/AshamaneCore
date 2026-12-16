@@ -20,6 +20,10 @@ int main()
     assert(!CoaEntry::Parse("delete auto Borin", req));
     static_assert(!n::HandoffGranted && n::ClassId == 13 && n::RaceId == 7);
     static_assert(n::SpecId == 9013 && n::StartLevel == 60);
+    static_assert(n::EntryClassFlags == 0x02);
+    for (unsigned flags : {0x432u, 0x03au, 0x196u, 0x002u, 0x002u, 0x47au,
+        0x01au, 0x002u, 0x086u, 0x602u, 0x00au, 0x84bu})
+        assert((flags & n::EntryClassFlags) == n::EntryClassFlags);
     static_assert(n::MatchesEntryArt(1, 0, 0, 1, 0, 0));
     static_assert(!n::MatchesEntryArt(0, 0, 0, 0, 0, 0));
     static_assert(!n::MatchesEntryArt(1, 1, 0, 1, 0, 0));

@@ -6,7 +6,7 @@ namespace
 {
 using namespace CoaNative26972;
 constexpr uint32 PowerId = 89;
-constexpr uint32 FirstNotice = 202693101;
+constexpr uint32 FirstNotice = 202693102;
 CoaA1bData::BaseInfoStore Base;
 ChrClassesEntry ClassRow{};
 ChrSpecializationEntry SpecRow{};
@@ -59,6 +59,7 @@ void Prepare(std::string const& path, uint32 locale)
     ClassRow.LowResScreenFileDataID = warrior->LowResScreenFileDataID;
     ClassRow.IconFileDataID = warrior->IconFileDataID;
     ClassRow.StartingLevel = StartLevel;
+    ClassRow.Flags = EntryClassFlags;
     ClassRow.DefaultSpec = SpecId;
     ClassRow.DisplayPower = Energy;
     ClassRow.AttackPowerPerStrength = 1;
@@ -98,10 +99,11 @@ void Publish(uint32& maxId)
             Fail("invalid entry payload");
     };
     maxId = FirstNotice - 1;
-    append(sChrClassesStore, ClassId);
     append(sChrSpecializationStore, SpecId);
     append(sChrClassesXPowerTypesStore, PowerId);
     append(Base, Base.Next());
+    // Keep the unchanged notices 102-104 and refresh class 13 as 105.
+    append(sChrClassesStore, ClassId);
     TC_LOG_INFO("server.loading", "COA Entry: four local hotfix records ready");
 }
 }

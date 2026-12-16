@@ -9,6 +9,8 @@ namespace CoaNative26972
 {
 using u32 = std::uint32_t;
 constexpr u32 Build = 26972, ClassId = 13, RaceId = 7, SpecId = 9013, SkillId = 14913;
+// Only bit shared by all 12 playable classes in the 26972 client table.
+constexpr u32 EntryClassFlags = 0x02;
 constexpr u32 Strike = 269713, ReferenceStrike = 802450, StartLevel = 60;
 constexpr u32 ClassMask = 1u << (ClassId - 1), RaceMask = 1u << (RaceId - 1);
 constexpr u32 Energy = 3, Cap = 100, Cost = 35, GcdCategory = 133, GcdMs = 1500;

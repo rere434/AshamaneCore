@@ -48,7 +48,8 @@ bool ValidClass()
     {
         // 26972 uses zero for both warrior screen files. Only the icon is required.
         auto const* stock = sChrClassesStore.LookupEntry(CLASS_WARRIOR);
-        if (!stock || !MatchesEntryArt(c->IconFileDataID, c->CreateScreenFileDataID, c->SelectScreenFileDataID,
+        if (!stock || c->Flags != EntryClassFlags || !(stock->Flags & EntryClassFlags) ||
+            !MatchesEntryArt(c->IconFileDataID, c->CreateScreenFileDataID, c->SelectScreenFileDataID,
             stock->IconFileDataID, stock->CreateScreenFileDataID, stock->SelectScreenFileDataID))
             return false;
     }
